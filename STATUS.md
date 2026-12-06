@@ -1,6 +1,6 @@
 # Стан проєкту
 
-**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — **gate пройдено 2026-12-06** · **M1a (Windows) — у роботі, частина 1/5** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** готовий до старту
+**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — **gate пройдено 2026-12-06** · **M1a (Windows) — у роботі, частини 1–2/5 написано** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** готовий до старту
 
 ## Gate M0 (Windows) — PASS
 `tools\bootstrap.ps1`, 2026-12-06 19:27, Windows 10 Enterprise LTSC 2019 (17763), i5-8265U, 8 ГБ, Flutter 3.50.2 / Dart 3.14.2: flutter_version, flutter_create, sources_untouched, pub_get, analyze (0 помилок, 5 info), test (24/24), license_audit (25 пакетів, 0 відмов), build_windows, run_windows — **усі PASS**. Платформні папки й `pubspec.lock` закомічено (a3b2b04).
@@ -32,7 +32,7 @@
 1. `git pull` + `tools\bootstrap.ps1` — перевірити нову іконку і заголовок вікна.
 2. **M1a** (Windows) за ADR-0003/0004:
    1. `packages/project_core`: раціональний час, схема v1 + міграції, атомарне збереження з `.bak`, санітизація імен, імпорт із SHA-256 — **код і ~45 тестів написано, UNVERIFIED** (перевірка: `bootstrap.ps1`, кроки core_*); алгоритми SHA-256 і часу звірено на Linux (Python-порт, 204 довжини / 5 частот × 5000 кадрів);
-   2. Windows: Source Reader + MF SinkWriter H.264/AAC; `probe` + `sync` на фікстурах;
+   2. Windows: `native/windows/media` — DLL з C API (Source Reader → float PCM; Sink Writer H.264/AAC, власне RGBA→NV12 BT.709) + тестова програма + `tools\native_selftest.ps1` — **UNVERIFIED** (C++ не компілювався; перевірка — на ноутбуці);
    4. UI M1a: імпорт → trim → заголовок → прев'ю з аудіо → експорт із прогресом/скасуванням;
    5. gate M1: `probe` і `sync` PASS для 15/30/60 с, 720/1080, mono/stereo, 44.1/48 kHz на Windows.
 4. Після M1 — етап Android та iOS на реальних пристроях (ADR-0008).
