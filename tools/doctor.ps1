@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param()
 
 Set-StrictMode -Version 2.0
@@ -60,7 +60,7 @@ if (-not $flutter) {
   if ($parsed) {
     $detail = "{0} ({1}) framework {2} dart {3}" -f $parsed.frameworkVersion, $parsed.channel, $parsed.frameworkRevision.Substring(0, 12), $parsed.dartSdkVersion
     if ($toolchain -and $parsed.frameworkVersion -ne $toolchain.flutter.version) {
-      Add-Check 'flutter' 'WARN' "$detail — pinned is $($toolchain.flutter.version)"
+      Add-Check 'flutter' 'WARN' "$detail - pinned is $($toolchain.flutter.version)"
     } else { Add-Check 'flutter' 'PASS' $detail }
   } else { Add-Check 'flutter' 'WARN' ("could not parse 'flutter --version --machine': " + $fv.text.Substring(0, [math]::Min(300, $fv.text.Length))) }
 }
@@ -205,6 +205,6 @@ $path = Join-Path $logDir ("doctor-{0}.json" -f (Get-Date -Format 'yyyyMMdd-HHmm
 $Report | ConvertTo-Json -Depth 5 | Set-Content -Path $path -Encoding UTF8
 Write-Host ""
 Write-Host ("Report: {0}" -f $path)
-if ($script:Failures -gt 0) { Write-Host ("{0} FAIL check(s) — fix before M0 gate." -f $script:Failures) -ForegroundColor Red; exit 1 }
+if ($script:Failures -gt 0) { Write-Host ("{0} FAIL check(s) - fix before M0 gate." -f $script:Failures) -ForegroundColor Red; exit 1 }
 Write-Host 'No FAIL checks.' -ForegroundColor Green
 exit 0

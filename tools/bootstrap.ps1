@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [string]$Org = 'app.inkbeat',
   [switch]$SkipAndroid,
