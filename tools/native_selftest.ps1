@@ -155,6 +155,15 @@ foreach ($d in $decodeCases) {
   else { Add-Result $label 'PASS' $detail }
 }
 
+$ftext = (& $Exe freespace $env:TEMP 2>&1 | ForEach-Object { "$_" }) -join "`n"
+$finfo = Get-JsonLines $ftext | Select-Object -Last 1
+if ($finfo -and $finfo.ok -and $finfo.version -ge 2 -and $finfo.bytes -gt 0) {
+  Add-Result 'free_space' 'PASS' ("{0:N1} GB free in TEMP" -f ($finfo.bytes / 1GB))
+} else { Add-Result 'free_space' 'FAIL' ($ftext.Trim()) }
+$btext = (& $Exe freespace 'Q:\no\such\folder' 2>&1 | ForEach-Object { "$_" }) -join "`n"
+if ($LASTEXITCODE -eq 2) { Add-Result 'free_space_bad_path' 'PASS' 'clean error for a missing folder' }
+else { Add-Result 'free_space_bad_path' 'FAIL' ($btext.Trim()) }
+
 $ptext = (& $Exe player 2>&1 | ForEach-Object { "$_" }) -join "`n"
 $pinfo = Get-JsonLines $ptext | Select-Object -Last 1
 if (-not $pinfo) { Add-Result 'player' 'FAIL' ("no output: " + $ptext) }

@@ -174,6 +174,15 @@ int wmain(int argc, wchar_t** argv) {
   if (argc >= 3 && std::wstring(argv[1]) == L"decode") {
     return Decode(ToUtf8(argv[2]));
   }
+  if (argc >= 3 && std::wstring(argv[1]) == L"freespace") {
+    const long long bytes = static_cast<long long>(ib_free_space(ToUtf8(argv[2]).c_str()));
+    if (bytes < 0) {
+      std::printf("{\"ok\":false,\"error\":\"%s\"}\n", ib_last_error());
+      return 2;
+    }
+    std::printf("{\"ok\":true,\"version\":%d,\"bytes\":%lld}\n", ib_version(), bytes);
+    return 0;
+  }
   if (argc >= 2 && std::wstring(argv[1]) == L"player") {
     std::vector<int16_t> silence(static_cast<size_t>(48000) * 2 * 2, 0);
     void* p = ib_player_open(silence.data(), 96000, 48000, 2);

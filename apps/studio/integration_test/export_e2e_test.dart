@@ -87,6 +87,14 @@ void main() {
     });
   }, timeout: const Timeout(Duration(minutes: 10)));
 
+  testWidgets('sync 1080x1920 60 s from 48 kHz WAV, hardware preferred', (tester) async {
+    await run(tester, 'sync_1080_60s', () async {
+      final p = await syncProject('sync_click_48k_stereo_60s.wav', startUs: 0, durationUs: 60 * microsPerSecond, offsetUs: microsPerSecond);
+      final r = await exporter.export(p, inOut('sync_1080_60s.mp4'), ExportPreset.vertical1080, preferHardware: true);
+      return describe(r, ExportPreset.vertical1080, 60 * microsPerSecond);
+    });
+  }, timeout: const Timeout(Duration(minutes: 15)));
+
   testWidgets('trimmed 44.1 kHz mono to 720x1280 15 s, Unicode output name', (tester) async {
     await run(tester, 'trim_720_15s', () async {
       final p = await syncProject('sync_click_44.1k_mono_30s.wav', startUs: 5500000, durationUs: 15 * microsPerSecond, offsetUs: 500000);
@@ -137,6 +145,24 @@ void main() {
       return <String, Object?>{'ok': true, 'cancelledAtFrame': cancelledAt};
     });
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  testWidgets('not enough disk space stops before encoding', (tester) async {
+    await run(tester, 'no_space', () async {
+      final p = await syncProject('sync_click_48k_stereo_30s.wav', startUs: 0, durationUs: 30 * microsPerSecond, offsetUs: microsPerSecond);
+      final tight = Exporter(store, freeSpace: (_) => 1024);
+      Object? error;
+      try {
+        await tight.export(p, inOut('no_space.mp4'), ExportPreset.vertical1080);
+      } catch (e) {
+        error = e;
+      }
+      expect(error, isA<ExportNoSpace>());
+      expect(File(inOut('no_space.mp4')).existsSync(), isFalse);
+      final real = nativeFreeSpace(outDir);
+      expect(real, isNotNull);
+      return <String, Object?>{'ok': true, 'requiredBytes': (error! as ExportNoSpace).requiredBytes, 'freeBytes': real};
+    });
+  });
 
   testWidgets('missing audio gives a clear error', (tester) async {
     await run(tester, 'no_audio', () async {

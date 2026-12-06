@@ -51,6 +51,7 @@ $report = Get-Content -Raw -Encoding UTF8 $reportPath | ConvertFrom-Json
 
 $checks = @(
   @{ key = 'sync_1080_30s'; sync = $true; dark = $true },
+  @{ key = 'sync_1080_60s'; sync = $true; dark = $true },
   @{ key = 'trim_720_15s'; sync = $true; dark = $true },
   @{ key = 'cover_title_mp3_15s'; sync = $false; dark = $false }
 )
@@ -83,7 +84,7 @@ foreach ($c in $checks) {
     else { Add-Result ($c.key + '_sync') 'FAIL' ($syncText -replace "`n", ' ') }
   }
 }
-foreach ($k in @('cancel', 'no_audio')) {
+foreach ($k in @('cancel', 'no_space', 'no_audio')) {
   if ($report.PSObject.Properties.Name -contains $k -and $report.$k.ok) { Add-Result $k 'PASS' (($report.$k | ConvertTo-Json -Compress)) }
   else { Add-Result $k 'FAIL' 'scenario failed, see flutter-integration-test.log' }
 }

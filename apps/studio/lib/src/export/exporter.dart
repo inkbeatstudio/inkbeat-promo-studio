@@ -66,6 +66,44 @@ class ExportFailed implements Exception {
   String toString() => message;
 }
 
+class ExportNoSpace implements Exception {
+  ExportNoSpace(this.requiredBytes, this.availableBytes);
+
+  final int requiredBytes;
+  final int availableBytes;
+
+  @override
+  String toString() => 'Not enough disk space: $requiredBytes bytes needed, $availableBytes available';
+}
+
+typedef FreeSpaceProbe = int? Function(String directory);
+
+int? nativeFreeSpace(String directory) {
+  try {
+    return NativeMedia.open().freeSpaceBytes(directory);
+  } on MediaException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
+}
+
+const int exportAudioKbps = 192;
+
+int estimateExportBytes(ExportPreset preset, int durationUs) {
+  final bitsPerSecond = (preset.videoKbps + exportAudioKbps) * 1000;
+  final payload = bitsPerSecond / 8 * durationUs / 1e6;
+  return (payload * 1.2).ceil() + 1024 * 1024;
+}
+
+String parentDirectoryOf(String path) {
+  final idx = path.lastIndexOf(RegExp(r'[\\/]'));
+  if (idx < 0) return '.';
+  if (idx == 2 && path.length > 1 && path[1] == ':') return path.substring(0, 3);
+  if (idx == 0) return path.substring(0, 1);
+  return path.substring(0, idx);
+}
+
 class CancelToken {
   bool _cancelled = false;
 
@@ -140,9 +178,10 @@ String _temporaryPathFor(String outputPath) {
 }
 
 class Exporter {
-  Exporter(this.store);
+  Exporter(this.store, {FreeSpaceProbe? freeSpace}) : _freeSpace = freeSpace ?? nativeFreeSpace;
 
   final ProjectStore store;
+  final FreeSpaceProbe _freeSpace;
 
   Future<ExportResult> export(
     Project project,
@@ -164,6 +203,9 @@ class Exporter {
     if (frames <= 0) throw ExportFailed('The project duration is empty.');
     final durationUs = fps.frameStartUs(frames);
     final audioFrames = sampleIndexAtUs(durationUs, exportSampleRate);
+    final needed = estimateExportBytes(preset, durationUs);
+    final available = _freeSpace(parentDirectoryOf(outputPath));
+    if (available != null && available < needed) throw ExportNoSpace(needed, available);
     onProgress?.call(ExportProgress(ExportPhase.preparing, 0, frames));
 
     final tempPath = _temporaryPathFor(outputPath);

@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:project_core/project_core.dart';
 
 import '../export/exporter.dart';
+import '../folders.dart';
 import '../media/native_media.dart';
 import '../render/scene_renderer.dart';
 import '../strings.dart';
@@ -172,6 +173,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final base = sanitizeFileName(model.titleText.trim().isEmpty ? 'InkBeat' : model.titleText.trim());
     final location = await getSaveLocation(
       suggestedName: '$base.mp4',
+      initialDirectory: videosDirectory(),
       acceptedTypeGroups: const <XTypeGroup>[XTypeGroup(label: 'MP4', extensions: <String>['mp4'])],
     );
     if (location == null || !mounted) return;

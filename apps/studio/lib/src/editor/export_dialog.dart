@@ -94,6 +94,9 @@ class _ExportDialogState extends State<_ExportDialog> {
       outcome = ExportSucceeded(r);
     } on ExportCancelled {
       outcome = const ExportWasCancelled();
+    } on ExportNoSpace catch (e) {
+      final text = mounted ? S.of(context).notEnoughSpace(formatBytes(e.requiredBytes), formatBytes(e.availableBytes)) : '$e';
+      outcome = ExportError(text, usedHardware: false);
     } catch (e) {
       outcome = ExportError('$e', usedHardware: widget.preferHardware);
     }
@@ -141,6 +144,13 @@ class _ExportDialogState extends State<_ExportDialog> {
       ),
     );
   }
+}
+
+String formatBytes(int bytes) {
+  const mb = 1024 * 1024;
+  const gb = 1024 * mb;
+  if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
+  return '${(bytes / mb).toStringAsFixed(bytes < 10 * mb ? 1 : 0)} MB';
 }
 
 String _shortName(String path) => path.split(RegExp(r'[\\/]')).last;

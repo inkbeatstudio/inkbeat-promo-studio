@@ -7,7 +7,7 @@ import 'logo.dart';
 import 'strings.dart';
 import 'theme.dart';
 
-const String kAppVersion = '0.1.0 (M1a)';
+const String kAppVersion = '0.1.0 (M1)';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});

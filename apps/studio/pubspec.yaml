@@ -1,7 +1,7 @@
 name: inkbeat_studio
 description: InkBeat Promo Studio — local promo video studio for musicians.
 publish_to: none
-version: 0.1.0+2
+version: 0.1.0+3
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

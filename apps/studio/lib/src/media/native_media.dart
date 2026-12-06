@@ -53,6 +53,19 @@ class NativeMedia {
   late final void Function(Pointer<Void>) _free =
       _lib.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('ib_free');
 
+  late final int Function(Pointer<Uint8>) _freeSpace =
+      _lib.lookupFunction<Int64 Function(Pointer<Uint8>), int Function(Pointer<Uint8>)>('ib_free_space');
+
+  int? freeSpaceBytes(String directory) {
+    final p = _utf8Path(directory);
+    try {
+      final v = _freeSpace(p);
+      return v < 0 ? null : v;
+    } finally {
+      _free(p.cast<Void>());
+    }
+  }
+
   late final Pointer<Void> Function(Pointer<Uint8>, Pointer<IbAudioInfo>) _audioOpen = _lib.lookupFunction<
       Pointer<Void> Function(Pointer<Uint8>, Pointer<IbAudioInfo>),
       Pointer<Void> Function(Pointer<Uint8>, Pointer<IbAudioInfo>)>('ib_audio_open');

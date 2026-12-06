@@ -13,10 +13,10 @@ class S {
   String _t(String uk, String en) => _uk ? uk : en;
 
   String get tagline => _t('Локальна студія промороликів для музикантів', 'Local promo video studio for musicians');
-  String get milestone => _t('Збірка 0.1 · M1a', 'Build 0.1 · M1a');
+  String get milestone => _t('Збірка 0.1 · M1', 'Build 0.1 · M1');
   String get milestoneBody => _t(
-      'Імпорт пісні й обкладинки, вибір фрагмента, заголовок, перегляд і експорт відео 9:16. Усе працює локально.',
-      'Import a song and cover, pick a fragment, add a title, preview and export a 9:16 video. Everything runs locally.');
+      'Імпорт пісні й обкладинки, вибір фрагмента, заголовок, перегляд і експорт відео 9:16. Керування проєктами, архів і перенесення пакетом .inkbeat. Усе працює локально.',
+      'Import a song and cover, pick a fragment, add a title, preview and export a 9:16 video. Project management, archive and transfer as an .inkbeat package. Everything runs locally.');
   String get environment => _t('Середовище', 'Environment');
   String get platform => _t('Платформа', 'Platform');
   String get osVersion => _t('Версія ОС', 'OS version');
@@ -113,4 +113,53 @@ class S {
   String get exportFailed => _t('Експорт не вдався', 'Export failed');
   String get retrySoftware => _t('Повторити без апаратного прискорення', 'Retry without hardware acceleration');
   String get exportCancelled => _t('Експорт скасовано. Незавершений файл видалено.', 'Export cancelled. The partial file was removed.');
+
+  String notEnoughSpace(String needed, String free) => _t(
+      'Недостатньо місця на диску. Для відео потрібно приблизно $needed, вільно $free. Звільніть місце або виберіть інший диск.',
+      'Not enough disk space. The video needs about $needed, only $free is free. Free up space or choose another drive.');
+
+  String get opening => _t('Відкриття…', 'Opening…');
+  String get save => _t('Зберегти', 'Save');
+  String get rename => _t('Перейменувати', 'Rename');
+  String get duplicate => _t('Дублювати', 'Duplicate');
+  String get duplicating => _t('Створення копії…', 'Duplicating…');
+  String copyOf(String title) => _t('$title (копія)', '$title (copy)');
+  String get duplicated => _t('Копію створено', 'Copy created');
+  String get duplicateFailed => _t('Не вдалося створити копію', 'Could not duplicate the project');
+  String get archive => _t('В архів', 'Move to archive');
+  String get restore => _t('Відновити з архіву', 'Restore from archive');
+  String get archivedDone => _t('Проєкт переміщено в архів', 'Project moved to archive');
+  String get restoredDone => _t('Проєкт відновлено', 'Project restored');
+  String get deleteForever => _t('Видалити назавжди', 'Delete permanently');
+  String get deleteForeverTitle => _t('Видалити проєкт назавжди?', 'Delete the project permanently?');
+  String deleteForeverBody(String name) => _t(
+      '«$name» і всі його файли буде видалено з цього пристрою. Цю дію не можна скасувати. Оригінальні пісні та зображення на диску не зміняться.',
+      '"$name" and all of its files will be removed from this device. This cannot be undone. Your original songs and images on disk are not affected.');
+  String get deleting => _t('Видалення…', 'Deleting…');
+  String get deletedDone => _t('Проєкт видалено', 'Project deleted');
+  String get deleteFailed => _t('Не вдалося видалити проєкт', 'Could not delete the project');
+  String get showProjectFolder => _t('Показати файли проєкту', 'Show project files');
+  String get projectActions => _t('Дії з проєктом', 'Project actions');
+
+  String get searchProjects => _t('Пошук за назвою або виконавцем', 'Search by title or artist');
+  String get clearSearch => _t('Очистити пошук', 'Clear search');
+  String activeProjects(int n) => _t('Активні · $n', 'Active · $n');
+  String archiveView(int n) => _t('Архів · $n', 'Archive · $n');
+  String get nothingFound => _t('Нічого не знайдено.', 'Nothing found.');
+  String get archiveEmpty => _t('Архів порожній.', 'The archive is empty.');
+  String get allArchived => _t('Усі проєкти в архіві. Створіть новий або відновіть потрібний.',
+      'All projects are archived. Create a new one or restore one from the archive.');
+
+  String get packageType => _t('Пакет InkBeat', 'InkBeat package');
+  String get exportPackage => _t('Зберегти як пакет .inkbeat', 'Save as .inkbeat package');
+  String get importPackage => _t('Імпортувати пакет', 'Import package');
+  String get packing => _t('Пакування проєкту…', 'Packing the project…');
+  String get unpacking => _t('Перевірка та імпорт пакета…', 'Checking and importing the package…');
+  String packageSaved(String path) => _t('Пакет збережено: $path', 'Package saved: $path');
+  String get packageExportFailed => _t('Не вдалося зберегти пакет', 'Could not save the package');
+  String packageImported(String title) => _t('Імпортовано: $title', 'Imported: $title');
+  String get packageImportFailed => _t('Пакет не імпортовано', 'Package not imported');
+  String get packageImportFailedBody => _t(
+      'Файл пошкоджений, змінений або не є пакетом InkBeat. Наявні проєкти не змінено.',
+      'The file is damaged, modified or is not an InkBeat package. Your existing projects were not changed.');
 }

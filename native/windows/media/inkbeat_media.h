@@ -19,6 +19,7 @@ IB_API int32_t ib_version(void);
 IB_API const char* ib_last_error(void);
 IB_API void* ib_alloc(int64_t size);
 IB_API void ib_free(void* ptr);
+IB_API int64_t ib_free_space(const char* dir_utf8);
 
 IB_API void* ib_audio_open(const char* path_utf8, ib_audio_info* info);
 IB_API int32_t ib_audio_read(void* handle, float* dst, int32_t max_frames);

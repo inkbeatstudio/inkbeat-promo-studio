@@ -310,7 +310,7 @@ HRESULT WriteBuffer(IMFSinkWriter* w, DWORD stream, const void* data, DWORD size
 
 }
 
-IB_API int32_t ib_version(void) { return 1; }
+IB_API int32_t ib_version(void) { return 2; }
 
 IB_API const char* ib_last_error(void) {
   std::lock_guard<std::mutex> lock(g_mutex);
@@ -321,6 +321,17 @@ IB_API const char* ib_last_error(void) {
 IB_API void* ib_alloc(int64_t size) { return size > 0 ? std::malloc(static_cast<size_t>(size)) : nullptr; }
 
 IB_API void ib_free(void* ptr) { std::free(ptr); }
+
+IB_API int64_t ib_free_space(const char* dir_utf8) {
+  const std::wstring dir = Widen(dir_utf8);
+  if (dir.empty()) { SetErrorText("invalid path"); return -1; }
+  ULARGE_INTEGER available;
+  if (!GetDiskFreeSpaceExW(dir.c_str(), &available, nullptr, nullptr)) {
+    SetError("GetDiskFreeSpaceExW failed", HRESULT_FROM_WIN32(GetLastError()));
+    return -1;
+  }
+  return static_cast<int64_t>(available.QuadPart);
+}
 
 IB_API void* ib_audio_open(const char* path_utf8, ib_audio_info* info) {
   const std::wstring path = Widen(path_utf8);

@@ -36,6 +36,7 @@ class ProjectSummary {
     this.artist = '',
     this.updatedAt,
     this.recoveredFromBackup = false,
+    this.archived = false,
     this.error,
   });
 
@@ -44,6 +45,7 @@ class ProjectSummary {
   final String artist;
   final DateTime? updatedAt;
   final bool recoveredFromBackup;
+  final bool archived;
   final Object? error;
 
   bool get isBroken => error != null;
@@ -168,6 +170,7 @@ class ProjectStore {
           artist: r.project.artist,
           updatedAt: r.project.updatedAt,
           recoveredFromBackup: r.recoveredFromBackup,
+          archived: r.project.archived,
         ));
       } catch (e) {
         out.add(ProjectSummary(id: id, title: '', error: e));
@@ -226,6 +229,71 @@ class ProjectStore {
       bytes: bytes,
     );
     return (project.copyWith(assets: <Asset>[...project.assets, asset]), asset);
+  }
+
+  Future<Project> duplicate(String id, {required String title}) async {
+    final source = (await load(id)).project;
+    final now = _clock();
+    final newId = newProjectId(now, _random);
+    final target = Directory(join(projectDir(newId).path, assetsDir));
+    await target.create(recursive: true);
+    try {
+      for (final asset in source.assets) {
+        final from = assetFile(source, asset);
+        if (await from.exists()) {
+          await from.copy(assetFile(source.withId(newId), asset).path);
+        }
+      }
+      final copy = source
+          .withId(newId)
+          .withExtra('archived', null)
+          .copyWith(title: title, createdAt: now, updatedAt: now);
+      return await save(copy, touch: false);
+    } catch (_) {
+      await _deleteQuietly(projectDir(newId));
+      rethrow;
+    }
+  }
+
+  Future<Project> setArchived(String id, bool archived) async {
+    final p = (await load(id)).project;
+    return save(p.withExtra('archived', archived ? true : null));
+  }
+
+  Future<void> deletePermanently(String id) async {
+    final r = await load(id);
+    if (!r.project.archived) throw StateError('only archived projects can be deleted permanently');
+    await projectDir(id).delete(recursive: true);
+  }
+
+  Future<int> collectGarbage(Project project) async {
+    final dir = Directory(join(projectDir(project.id).path, assetsDir));
+    if (!await dir.exists()) return 0;
+    final keep = <String>{
+      for (final a in project.assets)
+        if (a.path.startsWith('$assetsDir/')) a.path.substring(assetsDir.length + 1),
+    };
+    var removed = 0;
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = _basename(entity.path);
+      if (keep.contains(name)) continue;
+      try {
+        await entity.delete();
+        removed++;
+      } on FileSystemException {
+        continue;
+      }
+    }
+    return removed;
+  }
+
+  Future<void> _deleteQuietly(Directory dir) async {
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } on FileSystemException {
+      return;
+    }
   }
 
   Future<Project> _readProject(File file, String expectedId) async {

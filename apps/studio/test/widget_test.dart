@@ -29,11 +29,27 @@ Future<void> pumpUntilFound(WidgetTester tester, Finder finder, {int attempts = 
   }
 }
 
+Future<void> pumpUntilGone(WidgetTester tester, Finder finder, {int attempts = 100}) async {
+  for (var i = 0; i < attempts && finder.evaluate().isNotEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<void> chooseAction(WidgetTester tester, String projectId, String action) async {
+  await tester.tap(find.byKey(Key('projectMenu-$projectId')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('action-$action')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 Future<Fakes> pumpApp(
   WidgetTester tester,
   Size logical, {
   double textScale = 1.0,
   Brightness brightness = Brightness.dark,
+  Future<void> Function(Fakes fakes)? seed,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = logical;
@@ -43,6 +59,7 @@ Future<Fakes> pumpApp(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   final fakes = Fakes(tmp);
+  if (seed != null) await tester.runAsync(() => seed(fakes));
   await tester.pumpWidget(InkBeatApp(services: fakes.services()));
   await settleIo(tester);
   return fakes;
@@ -129,6 +146,61 @@ void main() {
     await pumpUntilFound(tester, find.text('Night in the city'));
     await tester.pumpAndSettle();
     expect(find.text('Night in the city'), findsOneWidget);
+  });
+
+  testWidgets('search, archive, delete, rename and duplicate from the project menu', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    late String alpha;
+    late String beta;
+    await pumpApp(tester, const Size(1366, 768), seed: (f) async {
+      alpha = (await f.store.create(title: 'Alpha')).id;
+      beta = (await f.store.create(title: 'Beta')).id;
+    });
+    await pumpUntilFound(tester, find.text('Alpha'));
+    expect(find.text('Beta'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('projectSearch')), 'alp');
+    await tester.pump();
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Beta'), findsNothing);
+    await tester.tap(find.byKey(const Key('clearSearch')));
+    await tester.pump();
+    expect(find.text('Beta'), findsOneWidget);
+
+    await chooseAction(tester, alpha, 'archive');
+    await pumpUntilGone(tester, find.text('Alpha'));
+    expect(find.text('Alpha'), findsNothing);
+    expect(find.text('Archive · 1'), findsOneWidget);
+
+    await tester.tap(find.text('Archive · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Beta'), findsNothing);
+
+    await chooseAction(tester, alpha, 'deleteForever');
+    await tester.pumpAndSettle();
+    expect(find.text('Delete the project permanently?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('deleteForeverConfirm')));
+    await tester.pump();
+    await pumpUntilFound(tester, find.byKey(const Key('emptyFiltered')));
+    expect(find.text('Alpha'), findsNothing);
+    expect(find.text('The archive is empty.'), findsOneWidget);
+
+    await tester.tap(find.text('Active · 1'));
+    await tester.pumpAndSettle();
+    await chooseAction(tester, beta, 'rename');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('renameTitle')), 'Gamma');
+    await tester.tap(find.byKey(const Key('renameConfirm')));
+    await tester.pump();
+    await pumpUntilFound(tester, find.text('Gamma'));
+    expect(find.text('Gamma'), findsOneWidget);
+
+    await chooseAction(tester, beta, 'duplicate');
+    await pumpUntilFound(tester, find.text('Gamma (copy)'));
+    expect(find.text('Gamma (copy)'), findsOneWidget);
+    expect(find.text('Active · 2'), findsOneWidget);
   });
 
   testWidgets('interactive controls meet 48px touch target', (tester) async {

@@ -212,6 +212,46 @@ class Project {
 
   int get frameCount => canvas.fps.frameCountFor(durationUs);
 
+  bool get archived => extra['archived'] == true;
+
+  Project withId(String newId) => Project(
+        id: newId,
+        title: title,
+        artist: artist,
+        canvas: canvas,
+        durationUs: durationUs,
+        seed: seed,
+        assets: assets,
+        audio: audio,
+        layers: layers,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        extra: extra,
+      );
+
+  Project withExtra(String key, Object? value) {
+    final next = Map<String, Object?>.of(extra);
+    if (value == null) {
+      next.remove(key);
+    } else {
+      next[key] = value;
+    }
+    return Project(
+      id: id,
+      title: title,
+      artist: artist,
+      canvas: canvas,
+      durationUs: durationUs,
+      seed: seed,
+      assets: assets,
+      audio: audio,
+      layers: layers,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      extra: Map<String, Object?>.unmodifiable(next),
+    );
+  }
+
   int get alignedDurationUs => canvas.fps.alignedDurationUs(durationUs);
 
   Asset? assetById(String id) {

@@ -14,12 +14,13 @@
     "name": "Проєкти",
     "requirements": "Створення, дублювання, перейменування, пошук, архів, відновлення, імпорт/експорт пакета",
     "acceptance": "Після перезапуску зберігаються всі налаштування; пошкоджений файл не знищує резервну копію",
-    "status": "planned",
+    "status": "implemented (Windows), UNVERIFIED",
     "split": {
       "M1a": "створення, збереження/відкриття, автозбереження з .bak",
       "M1b": "дублювання, перейменування, пошук, архів, відновлення, пакет .inkbeat"
     },
-    "note": "Розділення запропоновано в docs/adr/0005 — потрібна згода власника"
+    "note": "Розділення запропоновано в docs/adr/0005 — потрібна згода власника",
+    "evidence": "2026-12-06: project_core — дублювання, перейменування, архів/відновлення, видалення назавжди лише з архіву, очищення невикористаних файлів, пакет .inkbeat (ZIP + manifest із SHA-256, захист від zip-slip, ліміти 200 файлів / 2 ГБ); тести packages/project_core/test/package_test.dart; віджет-тест меню проєкту. Чекає запуску bootstrap.ps1 на Windows."
   },
   {
     "id": "F02",
@@ -35,8 +36,9 @@
     "name": "Експорт",
     "requirements": "9:16 1080p30, H.264/AAC, 720p fallback, progress cancel",
     "acceptance": "Файл декодується, правильні розміри, звук, тривалість",
-    "status": "planned",
-    "verification": "tools/verify/inkbeat_verify.py probe + sync (протестовано на еталонних файлах)"
+    "status": "implemented (Windows), sync 30 s VERIFIED-TARGET",
+    "verification": "tools/verify/inkbeat_verify.py probe + sync (протестовано на еталонних файлах)",
+    "evidence": "e2e_export.ps1: 30 с 1080p sync 0,146 мс; додано 60 с 1080p, перевірку вільного місця перед експортом (ib_free_space)."
   },
   {
     "id": "F04",
