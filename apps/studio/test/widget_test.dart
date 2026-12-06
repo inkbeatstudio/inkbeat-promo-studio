@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:inkbeat_studio/main.dart';
 import 'package:inkbeat_studio/src/editor/editor_model.dart';
 import 'package:inkbeat_studio/src/editor/editor_screen.dart';
+import 'package:inkbeat_studio/src/update/updater.dart';
 
 import 'test_support.dart';
 
@@ -201,6 +202,46 @@ void main() {
     await pumpUntilFound(tester, find.text('Gamma (copy)'));
     expect(find.text('Gamma (copy)'), findsOneWidget);
     expect(find.text('Active · 2'), findsOneWidget);
+  });
+
+  testWidgets('update banner offers a newer version and remembers a skipped one', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    final fakes = await pumpApp(tester, const Size(1366, 768), seed: (f) async {
+      f.release = ReleaseInfo(version: const SemVer(99, 0, 0), pageUrl: Uri.parse('https://github.com/'), notes: 'Better export');
+    });
+    await pumpUntilFound(tester, find.byKey(const Key('updateBanner')));
+    expect(find.text('Version 99.0.0 is available'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('updateNow')));
+    await tester.pumpAndSettle();
+    expect(find.text('Better export'), findsOneWidget);
+    expect(find.byKey(const Key('openReleasePage')), findsOneWidget);
+    await tester.tap(find.text('Later').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('updateSkip')));
+    await tester.pump();
+    expect(find.byKey(const Key('updateBanner')), findsNothing);
+    final file = File('${fakes.root.path}${Platform.pathSeparator}settings.json');
+    String text = '';
+    for (var i = 0; i < 100 && !text.contains('99.0.0'); i++) {
+      text = await tester.runAsync(() async => file.existsSync() ? file.readAsStringSync() : '') ?? '';
+    }
+    expect(text, contains('"skippedVersion": "99.0.0"'));
+  });
+
+  testWidgets('settings screen switches the theme', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await pumpApp(tester, const Size(1366, 768), brightness: Brightness.dark);
+    await tester.tap(find.byKey(const Key('settingsButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsWidgets);
+    expect(find.byKey(const Key('checkUpdatesSwitch')), findsOneWidget);
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(find.byKey(const Key('settingsScroll')))).brightness, Brightness.light);
   });
 
   testWidgets('interactive controls meet 48px touch target', (tester) async {

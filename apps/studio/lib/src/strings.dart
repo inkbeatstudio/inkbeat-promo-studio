@@ -30,8 +30,9 @@ class S {
   String get licenses => _t('Ліцензії компонентів', 'Open-source licenses');
   String get themeToLight => _t('Увімкнути світлу тему', 'Switch to light theme');
   String get themeToDark => _t('Увімкнути темну тему', 'Switch to dark theme');
-  String get privacy => _t('Без акаунта, без мережі, без телеметрії. Ваші файли не залишають пристрій.',
-      'No account, no network, no telemetry. Your files never leave the device.');
+  String get privacy => _t(
+      'Без акаунта і без телеметрії. Ваші файли не залишають пристрій. Мережа потрібна лише для перевірки оновлень на GitHub — її можна вимкнути в налаштуваннях.',
+      'No account and no telemetry. Your files never leave the device. The network is used only to check GitHub for updates, which you can turn off in settings.');
   String get about => _t('Про застосунок', 'About');
 
   String get projects => _t('Проєкти', 'Projects');
@@ -162,4 +163,51 @@ class S {
   String get packageImportFailedBody => _t(
       'Файл пошкоджений, змінений або не є пакетом InkBeat. Наявні проєкти не змінено.',
       'The file is damaged, modified or is not an InkBeat package. Your existing projects were not changed.');
+
+  String get settings => _t('Налаштування', 'Settings');
+  String get appearance => _t('Вигляд', 'Appearance');
+  String get theme => _t('Тема', 'Theme');
+  String get themeSystem => _t('Як у системі', 'System');
+  String get themeLight => _t('Світла', 'Light');
+  String get themeDark => _t('Темна', 'Dark');
+  String get updates => _t('Оновлення', 'Updates');
+  String get checkUpdatesOnStart => _t('Перевіряти оновлення під час запуску', 'Check for updates at startup');
+  String get checkUpdatesHint => _t('Застосунок лише запитує номер останньої версії на GitHub. Жодні ваші дані не надсилаються.',
+      'The app only asks GitHub for the latest version number. None of your data is sent.');
+  String get checkNow => _t('Перевірити зараз', 'Check now');
+  String currentVersion(String v) => _t('Встановлена версія: $v', 'Installed version: $v');
+  String get checkingUpdates => _t('Перевірка…', 'Checking…');
+  String upToDate(String v) => _t('У вас остання версія ($v).', 'You have the latest version ($v).');
+  String updateCheckFailed(String e) => _t('Не вдалося перевірити оновлення: $e', 'Could not check for updates: $e');
+  String get storage => _t('Дані', 'Data');
+  String get portableMode => _t('Портативна версія: проєкти й налаштування зберігаються в папці userdata поруч із програмою.',
+      'Portable version: projects and settings are kept in the userdata folder next to the program.');
+  String get installedMode => _t('Встановлена версія: проєкти зберігаються у вашому профілі Windows і не видаляються під час оновлення чи видалення програми.',
+      'Installed version: projects are kept in your Windows profile and are not removed when the program is updated or uninstalled.');
+  String get projectsFolder => _t('Папка проєктів', 'Projects folder');
+  String get openFolder => _t('Відкрити папку', 'Open folder');
+
+  String updateAvailable(String v) => _t('Доступна нова версія $v', 'Version $v is available');
+  String get updateBannerBody => _t('Рекомендуємо оновитися: нова версія містить виправлення та покращення. Ваші проєкти збережуться.',
+      'We recommend updating: the new version brings fixes and improvements. Your projects are kept.');
+  String get updateNow => _t('Оновити', 'Update');
+  String get later => _t('Пізніше', 'Later');
+  String get skipVersion => _t('Пропустити цю версію', 'Skip this version');
+  String updateFromTo(String a, String b) => _t('Поточна версія $a → нова $b', 'Current version $a → new $b');
+  String get whatsNew => _t('Що нового', "What's new");
+  String get updateInstallHint => _t('Інсталятор завантажиться з GitHub, його контрольну суму буде перевірено. Під час встановлення програма закриється і запуститься знову.',
+      'The installer is downloaded from GitHub and its checksum is verified. The program closes during installation and starts again.');
+  String get updatePortableHint => _t('Це портативна версія: завантажте новий архів зі сторінки випуску і розпакуйте його поверх старого. Папку userdata не видаляйте.',
+      'This is the portable version: download the new archive from the release page and extract it over the old one. Keep the userdata folder.');
+  String get updateManualHint => _t('Для цього випуску немає автоматичного інсталятора — відкрийте сторінку завантаження.',
+      'This release has no automatic installer; open the download page.');
+  String downloadingUpdate(String a, String b) => _t('Завантажено $a з $b МБ', 'Downloaded $a of $b MB');
+  String get updateReady => _t('Оновлення завантажено і перевірено.', 'The update is downloaded and verified.');
+  String get updateReadyHint => _t('Збережіть роботу: програма закриється для встановлення і відкриється знову.',
+      'Save your work: the program closes for installation and opens again.');
+  String get updateFailed => _t('Не вдалося завантажити оновлення', 'Could not download the update');
+  String get downloadAndInstall => _t('Завантажити й встановити', 'Download and install');
+  String get openDownloadPage => _t('Відкрити сторінку завантаження', 'Open download page');
+  String get installAndRestart => _t('Встановити і перезапустити', 'Install and restart');
+  String get tryAgain => _t('Спробувати ще', 'Try again');
 }

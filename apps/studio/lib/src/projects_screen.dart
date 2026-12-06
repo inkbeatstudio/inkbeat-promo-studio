@@ -11,16 +11,21 @@ import 'editor/editor_model.dart';
 import 'editor/editor_screen.dart';
 import 'folders.dart';
 import 'logo.dart';
+import 'settings.dart';
+import 'settings_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'update/update_dialog.dart';
+import 'update/updater.dart';
 
 enum _ProjectAction { rename, duplicate, exportPackage, archive, restore, deleteForever, showFolder }
 
 class ProjectsScreen extends StatefulWidget {
-  const ProjectsScreen({super.key, required this.services, required this.onToggleTheme});
+  const ProjectsScreen({super.key, required this.services, required this.settings, required this.onSettingsChanged});
 
   final AppServices services;
-  final void Function(Brightness current) onToggleTheme;
+  final AppSettings settings;
+  final Future<void> Function(AppSettings next) onSettingsChanged;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -32,6 +37,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   bool _failed = false;
   bool _showArchive = false;
   String? _busy;
+  ReleaseInfo? _update;
 
   ProjectStore get _store => widget.services.store;
 
@@ -40,6 +46,40 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     super.initState();
     _search.addListener(_onSearch);
     _reload();
+    if (widget.settings.checkUpdates && widget.services.fetchRelease != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final fetch = widget.services.fetchRelease;
+    if (fetch == null) return;
+    ReleaseInfo? release;
+    try {
+      release = await fetch();
+    } on Exception {
+      return;
+    }
+    if (release == null || !mounted || !isNewer(release)) return;
+    if (widget.settings.skippedVersion == release.version.toString()) return;
+    setState(() => _update = release);
+  }
+
+  Future<void> _skipUpdate() async {
+    final r = _update;
+    if (r == null) return;
+    setState(() => _update = null);
+    await widget.onSettingsChanged(widget.settings.copyWith(skippedVersion: r.version.toString()));
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SettingsScreen(
+        services: widget.services,
+        settings: widget.settings,
+        onChanged: widget.onSettingsChanged,
+      ),
+    ));
   }
 
   @override
@@ -386,7 +426,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             key: const Key('themeToggle'),
             tooltip: isDark ? s.themeToLight : s.themeToDark,
             icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-            onPressed: () => widget.onToggleTheme(brightness),
+            onPressed: () => widget.onSettingsChanged(
+              widget.settings.copyWith(themeMode: isDark ? ThemeMode.light : ThemeMode.dark),
+            ),
+          ),
+          IconButton(
+            key: const Key('settingsButton'),
+            tooltip: s.settings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _openSettings,
           ),
           const SizedBox(width: Space.s),
         ],
@@ -405,6 +453,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               key: const Key('projectsScroll'),
               padding: const EdgeInsets.all(Space.l),
               children: <Widget>[
+                if (_update != null) ...<Widget>[
+                  _UpdateBanner(
+                    release: _update!,
+                    onUpdate: () => showUpdateDialog(context, widget.services, _update!),
+                    onLater: () => setState(() => _update = null),
+                    onSkip: _skipUpdate,
+                  ),
+                  const SizedBox(height: Space.l),
+                ],
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -541,6 +598,59 @@ Future<void> _exportInBackground(String rootPath, String id, String path) =>
 
 Future<Project> _importInBackground(String rootPath, String path) =>
     Isolate.run(() => importProjectPackage(ProjectStore(Directory(rootPath)), File(path)));
+
+class _UpdateBanner extends StatelessWidget {
+  const _UpdateBanner({required this.release, required this.onUpdate, required this.onLater, required this.onSkip});
+
+  final ReleaseInfo release;
+  final VoidCallback onUpdate;
+  final VoidCallback onLater;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Card(
+      key: const Key('updateBanner'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: c.accent),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.system_update_alt_outlined, color: c.accent),
+                const SizedBox(width: Space.m),
+                Expanded(
+                  child: Text(s.updateAvailable(release.version.toString()),
+                      style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+            const SizedBox(height: Space.s),
+            Text(s.updateBannerBody, style: t.bodyMedium?.copyWith(color: c.muted)),
+            const SizedBox(height: Space.m),
+            Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
+              children: <Widget>[
+                FilledButton(key: const Key('updateNow'), onPressed: onUpdate, child: Text(s.updateNow)),
+                TextButton(key: const Key('updateLater'), onPressed: onLater, child: Text(s.later)),
+                TextButton(key: const Key('updateSkip'), onPressed: onSkip, child: Text(s.skipVersion)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _TitleDialog extends StatefulWidget {
   const _TitleDialog({

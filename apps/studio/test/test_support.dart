@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:inkbeat_studio/src/app_services.dart';
 import 'package:inkbeat_studio/src/media/waveform.dart';
+import 'package:inkbeat_studio/src/settings.dart';
+import 'package:inkbeat_studio/src/update/updater.dart';
 import 'package:project_core/project_core.dart';
 
 WaveformData fakeWaveform(int durationUs) => WaveformData(
@@ -21,6 +23,7 @@ class Fakes {
   int songDurationUs = 120 * microsPerSecond;
   bool audioUnreadable = false;
   bool imageUnreadable = false;
+  ReleaseInfo? release;
 
   late final ProjectStore store = ProjectStore(Directory('${root.path}${Platform.pathSeparator}projects'), random: Random(3));
 
@@ -34,6 +37,8 @@ class Fakes {
         imageValidator: (path) async {
           if (imageUnreadable) throw const FormatException('bad image');
         },
+        settings: SettingsStore(File('${root.path}${Platform.pathSeparator}settings.json')),
+        fetchRelease: release == null ? null : () async => release,
       );
 
   File writeFile(String name, int bytes) {

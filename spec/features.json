@@ -134,7 +134,8 @@
     "name": "Release",
     "requirements": "Windows installer, Android AAB/APK, iOS archive, privacy, accessibility",
     "acceptance": "Реальні пристрої, чисте встановлення, оновлення, видалення",
-    "status": "planned"
+    "status": "in progress (Windows), UNVERIFIED",
+    "evidence": "2026-12-06: tools/package_windows.ps1 (інсталятор Inno Setup + портативний ZIP + SHA256SUMS), оновлення через GitHub Releases з перевіркою SHA-256, налаштування (ADR-0009)."
   },
   {
     "id": "F16",

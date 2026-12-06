@@ -12,3 +12,4 @@
 | [0006](0006-design-concepts.md) | Візуальний напрям і попередні ескізи | Accepted | 2026-12-06 |
 | [0007](0007-windows-installer-risk.md) | Ризик ліцензії Inno Setup, альтернативи інсталятора | Proposed (рішення до M6) | 2026-12-06 |
 | [0008](0008-windows-first.md) | Спочатку Windows; iOS і Android — після M1 | Accepted | 2026-12-06 |
+| [0009](0009-windows-distribution-and-updates.md) | Інсталятор, портативна версія, оновлення через GitHub Releases | Accepted | 2026-12-06 |

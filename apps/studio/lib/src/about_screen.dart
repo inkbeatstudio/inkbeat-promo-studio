@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 import 'logo.dart';
 import 'strings.dart';
 import 'theme.dart';
-
-const String kAppVersion = '0.1.0 (M1)';
+import 'version.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -106,7 +105,7 @@ class _IntroCard extends StatelessWidget {
                   onPressed: () => showLicensePage(
                     context: context,
                     applicationName: 'InkBeat Promo Studio',
-                    applicationVersion: kAppVersion,
+                    applicationVersion: appVersionLabel,
                   ),
                 ),
               ],
