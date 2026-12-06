@@ -159,7 +159,7 @@ class _EnvironmentCard extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final locale = WidgetsBinding.instance.platformDispatcher.locale;
     final rows = <MapEntry<String, String>>[
-      MapEntry(s.platform, '${Platform.operatingSystem} · ${defaultTargetPlatform.name}'),
+      MapEntry(s.platform, Platform.operatingSystem),
       MapEntry(s.osVersion, Platform.operatingSystemVersion),
       MapEntry(s.dart, Platform.version.split(' ').first),
       MapEntry(s.buildMode, _buildMode()),

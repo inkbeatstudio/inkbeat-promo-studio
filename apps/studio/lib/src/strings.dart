@@ -6,8 +6,7 @@ class S {
   final bool _uk;
 
   static S of(BuildContext context) {
-    final locale = Localizations.maybeLocaleOf(context) ??
-        WidgetsBinding.instance.platformDispatcher.locale;
+    final locale = View.of(context).platformDispatcher.locale;
     return S._(locale.languageCode != 'en');
   }
 

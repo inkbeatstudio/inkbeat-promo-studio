@@ -62,3 +62,11 @@
 | build_windows | FAIL — «Unable to find suitable Visual Studio toolchain»; `doctor.ps1` перевіряв лише VC.Tools. Doctor доповнено перевіркою workload NativeDesktop і C++ CMake tools |
 
 Рівень: VERIFIED-TARGET. Перший реальний доказ, що Dart-код застосунку компілюється і тести проходять.
+
+## 2026-12-06 19:26 — release-збірка запущена на Windows
+Після встановлення в Visual Studio workload «Desktop development with C++» і «C++ CMake tools» застосунок зібрано (`flutter build windows --release`) і запущено на Windows 10 Enterprise LTSC 2019 (build 17763): вікно 1536×801 логічних px, pixel ratio 1,25, Dart 3.14.2, режим release. Підтверджено скриншотом. Рівень: VERIFIED-TARGET.
+
+Знайдені дефекти:
+- Мова інтерфейсу англійська при системній `uk-UA`: `S.of` брав локаль MaterialApp (за замовчуванням en-US), а не системну. Виправлено + 2 віджет-тести (uk/en).
+- Заголовок вікна `inkbeat_studio` та іконка Flutter — шаблон `flutter create`; замінити після коміту платформних папок.
+- Рядок «windows · windows» дублювався — залишено одне значення.

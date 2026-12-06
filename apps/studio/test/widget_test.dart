@@ -42,6 +42,21 @@ void main() {
     }
   }
 
+  testWidgets('uses Ukrainian when the system language is Ukrainian', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('uk', 'UA');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await pumpAt(tester, const Size(1366, 768));
+    expect(find.text('Локальна студія промороликів для музикантів'), findsOneWidget);
+    expect(find.text('Ліцензії компонентів'), findsOneWidget);
+  });
+
+  testWidgets('uses English when the system language is English', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await pumpAt(tester, const Size(1366, 768));
+    expect(find.text('Local promo video studio for musicians'), findsOneWidget);
+  });
+
   testWidgets('theme toggle switches brightness', (tester) async {
     await pumpAt(tester, const Size(1366, 768));
     BuildContext ctx = tester.element(find.byType(Scaffold));

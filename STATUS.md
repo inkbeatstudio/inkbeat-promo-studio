@@ -12,7 +12,7 @@ Gate M0 = «hello app збирається і запускається на Wind
 | `spec/design_tokens.json` доповнено, усі 32 пари ≥ WCAG AA | **VERIFIED-LINUX** |
 | ADR 0001–0007, `docs/11_M0_ANALYSIS.md` (10 конфліктів, 10 ризиків) | документ |
 | `tools/toolchain.json` — Flutter 3.50.2 закріплено за тегом | candidate |
-| `apps/studio` — hello app + віджет-тести + тест токенів | **VERIFIED-TARGET**: `analyze` PASS, `test` 22/22 PASS на Windows; збірка exe — чекає компонентів VS |
+| `apps/studio` — hello app + віджет-тести + тест токенів | **VERIFIED-TARGET**: `analyze` PASS, `test` 22/22 PASS на Windows; release-збірка запускається на Windows 10 LTSC 2019 (скриншот 2026-12-06 19:26) |
 | `tools/doctor.ps1` | **VERIFIED-TARGET** (Windows 10 LTSC 17763, 2026-12-06): H.264 Quick Sync + програмний H.264, AAC — є |
 | `tools/bootstrap.ps1` | **UNVERIFIED** |
 | Збірки Windows / Android / iOS | **BLOCKED** до запуску на ноутбуці |
