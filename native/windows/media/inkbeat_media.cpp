@@ -112,7 +112,7 @@ HRESULT FillPending(AudioDecoder* d) {
     DWORD flags = 0;
     LONGLONG ts = 0;
     ComPtr<IMFSample> sample;
-    HRESULT hr = d->reader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &stream, &flags, &ts, &sample);
+    HRESULT hr = d->reader->ReadSample(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), 0, &stream, &flags, &ts, &sample);
     if (FAILED(hr)) {
       SetError("ReadSample failed", hr);
       return hr;

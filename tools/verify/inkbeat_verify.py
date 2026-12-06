@@ -534,6 +534,14 @@ def resolve_root(config_dir: str, root_uri: str) -> str:
     return os.path.normpath(os.path.join(config_dir, unquote(root_uri)))
 
 
+def path_within(child: str, parent: str) -> bool:
+    try:
+        common = os.path.commonpath([os.path.abspath(child), os.path.abspath(parent)])
+    except ValueError:
+        return False
+    return os.path.normcase(common) == os.path.normcase(os.path.abspath(parent))
+
+
 def cmd_licenses(a) -> int:
     app = os.path.abspath(a.app)
     cfg_path = os.path.join(app, ".dart_tool", "package_config.json")
@@ -557,7 +565,7 @@ def cmd_licenses(a) -> int:
         root = resolve_root(os.path.dirname(cfg_path), pkg["rootUri"])
         if os.path.normcase(root) == os.path.normcase(app):
             continue
-        if repo and os.path.normcase(os.path.commonpath([root, repo])) == os.path.normcase(repo):
+        if repo and path_within(root, repo):
             rows.append({"package": name, "license": "FIRST-PARTY", "decision": "allow",
                          "source": os.path.relpath(root, repo).replace(os.sep, "/")})
             continue

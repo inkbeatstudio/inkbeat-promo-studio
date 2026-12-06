@@ -40,7 +40,7 @@ void main() {
 
   test('static scene detection', () {
     expect(isStaticScene(syncProject()), isFalse);
-    final title = Project(
+    const title = Project(
       id: 'p2',
       title: 't',
       durationUs: 1000000,
@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('title renders inside the frame at small and large sizes', (tester) async {
     await tester.runAsync(() async {
-      final p = Project(
+      const p = Project(
         id: 'p3',
         title: 't',
         canvas: const CanvasSpec(width: 1080, height: 1920, fps: FrameRate(30, 1)),

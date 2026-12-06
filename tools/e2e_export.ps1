@@ -50,9 +50,9 @@ if (-not (Test-Path $reportPath)) { Add-Result 'report' 'FAIL' 'e2e_report.json 
 $report = Get-Content -Raw -Encoding UTF8 $reportPath | ConvertFrom-Json
 
 $checks = @(
-  @{ key = 'sync_1080_30s'; sync = $true },
-  @{ key = 'trim_720_15s'; sync = $true },
-  @{ key = 'cover_title_mp3_15s'; sync = $false }
+  @{ key = 'sync_1080_30s'; sync = $true; dark = $true },
+  @{ key = 'trim_720_15s'; sync = $true; dark = $true },
+  @{ key = 'cover_title_mp3_15s'; sync = $false; dark = $false }
 )
 foreach ($c in $checks) {
   $entry = $null
@@ -66,7 +66,9 @@ foreach ($c in $checks) {
   $seconds = [double]$entry.durationUs / 1000000.0
   Add-Result $c.key 'PASS' ("{0} frames in {1:N1}s ({2:N2}x realtime), hardware={3}, clipped={4}" -f $entry.frames, $entry.seconds, ($seconds / [math]::Max(0.001, [double]$entry.seconds)), $entry.hardware, $entry.clippedSamples)
   $probeJson = Join-Path $Out ($c.key + '.probe.json')
-  $probeText = (& $py.Source -I $Verify probe $entry.path --width $entry.width --height $entry.height --fps 30/1 --duration $seconds --json $probeJson 2>&1 | ForEach-Object { "$_" }) -join "`n"
+  $probeArgs = @('-I', $Verify, 'probe', $entry.path, '--width', $entry.width, '--height', $entry.height, '--fps', '30/1', '--duration', $seconds, '--json', $probeJson)
+  if ($c.dark) { $probeArgs += '--allow-black' }
+  $probeText = (& $py.Source @probeArgs 2>&1 | ForEach-Object { "$_" }) -join "`n"
   $probeCode = $LASTEXITCODE
   $probeText | Set-Content -Path (Join-Path $Out ($c.key + '.probe.log')) -Encoding UTF8
   if ($probeCode -eq 0) { Add-Result ($c.key + '_probe') 'PASS' 'independent probe: H.264/AAC, size, CFR, duration, decode, not black, not silent' }

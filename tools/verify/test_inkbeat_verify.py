@@ -280,6 +280,19 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(rows, [{"package": "project_core", "license": "FIRST-PARTY", "decision": "allow",
                                  "source": "packages/project_core"}])
 
+    def test_path_within(self):
+        self.assertTrue(iv.path_within("/a/b/c", "/a/b"))
+        self.assertFalse(iv.path_within("/a/bc", "/a/b"))
+        self.assertFalse(iv.path_within("/x/y", "/a/b"))
+        orig = iv.os.path.commonpath
+        def raising(paths):
+            raise ValueError("Paths don't have the same drive")
+        iv.os.path.commonpath = raising
+        try:
+            self.assertFalse(iv.path_within("C:/pub/cache/x", "D:/dev/inkbeat"))
+        finally:
+            iv.os.path.commonpath = orig
+
     def test_missing_config_is_tool_error(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
