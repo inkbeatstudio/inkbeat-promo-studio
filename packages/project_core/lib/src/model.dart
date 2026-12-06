@@ -1,6 +1,8 @@
+import 'animation.dart';
+import 'text_style.dart';
 import 'time.dart';
 
-const int currentSchemaVersion = 1;
+const int currentSchemaVersion = 2;
 const int maxDurationUs = 15 * 60 * microsPerSecond;
 const int maxTextLength = 200;
 
@@ -88,7 +90,11 @@ sealed class Layer {
   final int endUs;
   final int z;
 
+  int get durationUs => endUs - startUs;
+
   bool activeAt(int timeUs) => timeUs >= startUs && timeUs < endUs;
+
+  int localTime(int timeUs) => timeUs - startUs;
 }
 
 class ImageLayer extends Layer {
@@ -99,18 +105,30 @@ class ImageLayer extends Layer {
     required super.z,
     required this.assetId,
     this.fit = ImageFit.cover,
+    this.transform = Transform2D.centered,
   });
 
   final String assetId;
   final ImageFit fit;
+  final Transform2D transform;
 
-  ImageLayer copyWith({String? assetId, ImageFit? fit, int? startUs, int? endUs}) => ImageLayer(
-        id: id,
+  ImageLayer copyWith({
+    String? id,
+    String? assetId,
+    ImageFit? fit,
+    int? startUs,
+    int? endUs,
+    int? z,
+    Transform2D? transform,
+  }) =>
+      ImageLayer(
+        id: id ?? this.id,
         startUs: startUs ?? this.startUs,
         endUs: endUs ?? this.endUs,
-        z: z,
+        z: z ?? this.z,
         assetId: assetId ?? this.assetId,
         fit: fit ?? this.fit,
+        transform: transform ?? this.transform,
       );
 
   @override
@@ -121,10 +139,11 @@ class ImageLayer extends Layer {
       other.endUs == endUs &&
       other.z == z &&
       other.assetId == assetId &&
-      other.fit == fit;
+      other.fit == fit &&
+      other.transform == transform;
 
   @override
-  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit);
+  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit, transform);
 }
 
 class TextLayer extends Layer {
@@ -134,23 +153,41 @@ class TextLayer extends Layer {
     required super.endUs,
     required super.z,
     required this.text,
-    this.x = 0.5,
-    this.y = 0.75,
+    this.transform = Transform2D.title,
+    this.style = TextAppearance.title,
   });
 
   final String text;
-  final double x;
-  final double y;
+  final Transform2D transform;
+  final TextAppearance style;
 
-  TextLayer copyWith({String? text, double? x, double? y, int? startUs, int? endUs}) => TextLayer(
-        id: id,
-        startUs: startUs ?? this.startUs,
-        endUs: endUs ?? this.endUs,
-        z: z,
-        text: text ?? this.text,
-        x: x ?? this.x,
-        y: y ?? this.y,
-      );
+  double get x => transform.x.value;
+  double get y => transform.y.value;
+
+  TextLayer copyWith({
+    String? id,
+    String? text,
+    double? x,
+    double? y,
+    int? startUs,
+    int? endUs,
+    int? z,
+    Transform2D? transform,
+    TextAppearance? style,
+  }) {
+    var t = transform ?? this.transform;
+    if (x != null) t = t.withProperty(TransformProperty.x, t.x.withValue(x));
+    if (y != null) t = t.withProperty(TransformProperty.y, t.y.withValue(y));
+    return TextLayer(
+      id: id ?? this.id,
+      startUs: startUs ?? this.startUs,
+      endUs: endUs ?? this.endUs,
+      z: z ?? this.z,
+      text: text ?? this.text,
+      transform: t,
+      style: style ?? this.style,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -160,11 +197,11 @@ class TextLayer extends Layer {
       other.endUs == endUs &&
       other.z == z &&
       other.text == text &&
-      other.x == x &&
-      other.y == y;
+      other.transform == transform &&
+      other.style == style;
 
   @override
-  int get hashCode => Object.hash(id, startUs, endUs, z, text, x, y);
+  int get hashCode => Object.hash(id, startUs, endUs, z, text, transform, style);
 }
 
 class UnknownLayer extends Layer {
@@ -179,6 +216,15 @@ class UnknownLayer extends Layer {
 
   final String type;
   final Map<String, Object?> raw;
+
+  UnknownLayer copyWith({String? id, int? startUs, int? endUs, int? z}) => UnknownLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        type: type,
+        raw: raw,
+      );
 }
 
 class Project {
@@ -340,11 +386,11 @@ class Project {
           if (a == null || a.type != AssetType.image) {
             errors.add('layers.${img.id}.assetId: must reference an image asset');
           }
+          errors.addAll(img.transform.validate('layers.${img.id}.transform', img.durationUs));
         case final TextLayer t:
           if (t.text.length > maxTextLength) errors.add('layers.${t.id}.text: too long');
-          if (t.x.isNaN || t.x < 0 || t.x > 1 || t.y.isNaN || t.y < 0 || t.y > 1) {
-            errors.add('layers.${t.id}: x and y must be within 0..1');
-          }
+          errors.addAll(t.transform.validate('layers.${t.id}.transform', t.durationUs));
+          errors.addAll(t.style.validate('layers.${t.id}.style'));
         case UnknownLayer():
           break;
       }

@@ -8,8 +8,6 @@ import 'package:project_core/project_core.dart';
 
 const String syncFlashLayerType = 'sync_flash';
 const Color sceneBackground = Color(0xFF101216);
-const Color titleColor = Color(0xFFF2F4F7);
-const Color titlePanel = Color(0xCC101216);
 
 class SceneImages {
   SceneImages(this.byAssetId);
@@ -28,6 +26,7 @@ bool isStaticScene(Project project) {
   for (final layer in project.layers) {
     if (layer is UnknownLayer) return false;
     if (layer.startUs > 0 || layer.endUs < project.durationUs) return false;
+    if (transformOf(layer)?.isAnimated ?? false) return false;
   }
   return true;
 }
@@ -80,9 +79,9 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
     switch (layer) {
       case final ImageLayer l:
         final image = images.byAssetId[l.assetId];
-        if (image != null) _paintImage(canvas, size, image, l.fit);
+        if (image != null) _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)));
       case final TextLayer l:
-        _paintText(canvas, size, l);
+        paintTextLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
       case final UnknownLayer l:
         if (l.type == syncFlashLayerType && syncFlashActive(project, l, frame)) {
           canvas.drawRect(full, Paint()..color = const Color(0xFFFFFFFF));
@@ -92,7 +91,16 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
   canvas.restore();
 }
 
-void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit) {
+void _applyTransform(ui.Canvas canvas, ui.Offset pivot, ResolvedTransform t) {
+  canvas.translate(pivot.dx, pivot.dy);
+  if (t.rotation != 0) canvas.rotate(t.rotation * math.pi / 180);
+  if (t.scale != 1) canvas.scale(t.scale);
+  canvas.translate(-pivot.dx, -pivot.dy);
+}
+
+void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, ResolvedTransform t) {
+  final opacity = t.opacity.clamp(0.0, 1.0);
+  if (opacity <= 0) return;
   final iw = image.width.toDouble();
   final ih = image.height.toDouble();
   final scale = fit == ImageFit.cover
@@ -100,50 +108,115 @@ void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit) {
       : math.min(size.width / iw, size.height / ih);
   final dw = iw * scale;
   final dh = ih * scale;
-  final dst = Rect.fromLTWH((size.width - dw) / 2, (size.height - dh) / 2, dw, dh);
+  final cx = t.x * size.width;
+  final cy = t.y * size.height;
+  final dst = Rect.fromLTWH(cx - dw / 2, cy - dh / 2, dw, dh);
+  canvas.save();
+  _applyTransform(canvas, Offset(cx, cy), t);
   canvas.drawImageRect(
     image,
     Rect.fromLTWH(0, 0, iw, ih),
     dst,
     Paint()
       ..filterQuality = FilterQuality.high
-      ..isAntiAlias = true,
+      ..isAntiAlias = true
+      ..color = Color.fromRGBO(255, 255, 255, opacity),
+  );
+  canvas.restore();
+}
+
+TextAlign _align(TextAlignment a) => switch (a) {
+      TextAlignment.left => TextAlign.left,
+      TextAlignment.center => TextAlign.center,
+      TextAlignment.right => TextAlign.right,
+    };
+
+FontWeight _weight(int w) => FontWeight.values[((w ~/ 100) - 1).clamp(0, FontWeight.values.length - 1)];
+
+TextStyle textStyleFor(TextAppearance a, double frameHeight, {Paint? foreground, bool withShadow = true}) {
+  final fontSize = a.size * frameHeight;
+  final sh = a.shadow;
+  return TextStyle(
+    fontFamily: a.font,
+    fontSize: fontSize,
+    fontWeight: _weight(a.weight),
+    fontStyle: a.italic ? FontStyle.italic : FontStyle.normal,
+    height: a.lineHeight,
+    letterSpacing: fontSize * a.letterSpacing,
+    color: foreground == null ? Color(a.color) : null,
+    foreground: foreground,
+    shadows: withShadow && sh != null
+        ? <Shadow>[
+            Shadow(
+              color: Color(sh.color),
+              blurRadius: sh.blur * fontSize,
+              offset: Offset(sh.dx * fontSize, sh.dy * fontSize),
+            ),
+          ]
+        : null,
   );
 }
 
-void _paintText(ui.Canvas canvas, ui.Size size, TextLayer layer) {
-  final text = layer.text.trim();
-  if (text.isEmpty) return;
-  final fontSize = size.width * 0.072;
-  final painter = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: TextStyle(
-        color: titleColor,
-        fontSize: fontSize,
-        fontWeight: FontWeight.w700,
-        height: 1.15,
-        letterSpacing: fontSize * 0.01,
-      ),
-    ),
-    textAlign: TextAlign.center,
-    textDirection: TextDirection.ltr,
-    maxLines: 3,
-    ellipsis: '…',
-  );
-  painter.layout(maxWidth: size.width * 0.84);
-  final padH = fontSize * 0.6;
-  final padV = fontSize * 0.4;
-  final panelW = painter.width + padH * 2;
-  final panelH = painter.height + padV * 2;
-  var left = layer.x * size.width - panelW / 2;
-  var top = layer.y * size.height - panelH / 2;
-  left = left.clamp(0.0, math.max(0.0, size.width - panelW));
-  top = top.clamp(0.0, math.max(0.0, size.height - panelH));
-  final panel = RRect.fromRectAndRadius(Rect.fromLTWH(left, top, panelW, panelH), Radius.circular(fontSize * 0.35));
-  canvas.drawRRect(panel, Paint()..color = titlePanel);
-  painter.paint(canvas, Offset(left + padH, top + padV));
-  painter.dispose();
+void paintTextLayer(ui.Canvas canvas, ui.Size size, TextLayer layer, ResolvedTransform t) {
+  final a = layer.style;
+  final raw = layer.text.trim();
+  if (raw.isEmpty) return;
+  final opacity = t.opacity.clamp(0.0, 1.0);
+  if (opacity <= 0) return;
+  final text = a.uppercase ? raw.toUpperCase() : raw;
+  final fontSize = a.size * size.height;
+  TextPainter painterFor(TextStyle style) => TextPainter(
+        text: TextSpan(text: text, style: style),
+        textAlign: _align(a.align),
+        textDirection: TextDirection.ltr,
+        maxLines: 4,
+        ellipsis: '…',
+      )..layout(maxWidth: math.max(1.0, size.width * a.maxWidth));
+  final fill = painterFor(textStyleFor(a, size.height));
+  final stroke = a.stroke;
+  final strokePainter = stroke == null || stroke.width <= 0
+      ? null
+      : painterFor(textStyleFor(
+          a,
+          size.height,
+          withShadow: false,
+          foreground: Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke.width * fontSize
+            ..strokeJoin = StrokeJoin.round
+            ..color = Color(stroke.color),
+        ));
+  final box = a.box;
+  final padV = box == null ? 0.0 : box.padding * fontSize;
+  final padH = padV * 1.5;
+  final panelW = fill.width + padH * 2;
+  final panelH = fill.height + padV * 2;
+  final cx = t.x * size.width;
+  final cy = t.y * size.height;
+  var left = cx - panelW / 2;
+  var top = cy - panelH / 2;
+  if (t.scale == 1 && t.rotation == 0) {
+    left = left.clamp(0.0, math.max(0.0, size.width - panelW));
+    top = top.clamp(0.0, math.max(0.0, size.height - panelH));
+  }
+  final pivot = Offset(left + panelW / 2, top + panelH / 2);
+  canvas.save();
+  _applyTransform(canvas, pivot, t);
+  if (opacity < 1) {
+    canvas.saveLayer(Rect.fromLTWH(left - fontSize, top - fontSize, panelW + fontSize * 2, panelH + fontSize * 2),
+        Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+  }
+  if (box != null) {
+    final panel = RRect.fromRectAndRadius(Rect.fromLTWH(left, top, panelW, panelH), Radius.circular(box.radius * fontSize));
+    canvas.drawRRect(panel, Paint()..color = Color(box.color));
+  }
+  final origin = Offset(left + padH, top + padV);
+  strokePainter?.paint(canvas, origin);
+  fill.paint(canvas, origin);
+  if (opacity < 1) canvas.restore();
+  canvas.restore();
+  fill.dispose();
+  strokePainter?.dispose();
 }
 
 int _firstFrameAtOrAfter(FrameRate fps, int timeUs) {

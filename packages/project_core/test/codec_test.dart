@@ -109,11 +109,11 @@ void main() {
 
     final badLayer = baseJson();
     (badLayer['layers']! as List<Object?>)[1] = <String, Object?>{
-      'id': 'title', 'type': 'text', 'text': 'x', 'startUs': 10, 'endUs': 5, 'x': 2, 'y': 0.5,
+      'id': 'title', 'type': 'text', 'text': 'x', 'startUs': 10, 'endUs': 5, 'x': 3, 'y': 0.5,
     };
     final e = errorsOf(badLayer).join(' ');
     expect(e, contains('startUs < endUs'));
-    expect(e, contains('x and y'));
+    expect(e, contains('transform.x'));
 
     final dup = baseJson();
     (dup['assets']! as List<Object?>).add(<String, Object?>{'id': 'a1', 'path': 'assets/x.wav', 'type': 'audio'});

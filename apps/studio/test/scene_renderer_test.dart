@@ -69,7 +69,7 @@ void main() {
         canvas: const CanvasSpec(width: 1080, height: 1920, fps: FrameRate(30, 1)),
         durationUs: 1000000,
         layers: const <Layer>[
-          TextLayer(id: 'title', startUs: 0, endUs: 1000000, z: 1, text: 'Ніч у місті — дуже довга назва треку', y: 0.98),
+          TextLayer(id: 'title', startUs: 0, endUs: 1000000, z: 1, text: 'Ніч у місті — дуже довга назва треку', transform: Transform2D(y: AnimatedValue(0.98))),
         ],
       );
       final images = SceneImages(<String, ui.Image>{});

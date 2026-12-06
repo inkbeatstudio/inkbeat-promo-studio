@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'animation.dart';
 import 'model.dart';
+import 'text_style.dart';
 import 'time.dart';
 
 class ProjectFormatException implements Exception {
@@ -24,7 +26,27 @@ class ProjectTooNewException implements Exception {
 
 typedef Migration = Map<String, Object?> Function(Map<String, Object?> json);
 
-final Map<int, Migration> migrations = <int, Migration>{};
+final Map<int, Migration> migrations = <int, Migration>{1: _migrateV1ToV2};
+
+Map<String, Object?> _migrateV1ToV2(Map<String, Object?> json) {
+  final out = Map<String, Object?>.of(json);
+  final layers = json['layers'];
+  if (layers is List<Object?>) {
+    out['layers'] = <Object?>[
+      for (final l in layers)
+        if (l is Map<String, Object?> && l['type'] == 'text' && !l.containsKey('transform'))
+          <String, Object?>{
+            for (final e in l.entries)
+              if (e.key != 'x' && e.key != 'y') e.key: e.value,
+            'transform': <String, Object?>{'x': l['x'] ?? 0.5, 'y': l['y'] ?? 0.75},
+          }
+        else
+          l,
+    ];
+  }
+  out['schemaVersion'] = 2;
+  return out;
+}
 
 const Set<String> _knownTopLevel = <String>{
   'schemaVersion', 'id', 'title', 'artist', 'canvas', 'durationUs', 'seed', 'assets', 'audio',
@@ -98,11 +120,14 @@ Project projectFromJson(Map<String, Object?> input) {
         layers.add(ImageLayer(
           id: id, startUs: startUs, endUs: endUs, z: z,
           assetId: l.string('assetId'), fit: fit ?? ImageFit.cover,
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
       case 'text':
         layers.add(TextLayer(
           id: id, startUs: startUs, endUs: endUs, z: z,
-          text: l.string('text'), x: l.optNumber('x') ?? 0.5, y: l.optNumber('y') ?? 0.75,
+          text: l.string('text'),
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.title, (m) => l.fail('transform', m)),
+          style: TextAppearance.fromJson(l.json['style'], (m) => l.fail('style', m)),
         ));
       default:
         layers.add(UnknownLayer(
@@ -179,8 +204,20 @@ Map<String, Object?> projectToJson(Project p) {
 Map<String, Object?> _layerToJson(Layer l) {
   final common = <String, Object?>{'id': l.id, 'startUs': l.startUs, 'endUs': l.endUs, 'z': l.z};
   return switch (l) {
-    final ImageLayer i => <String, Object?>{'type': 'image', ...common, 'assetId': i.assetId, 'fit': i.fit.name},
-    final TextLayer t => <String, Object?>{'type': 'text', ...common, 'text': t.text, 'x': t.x, 'y': t.y},
+    final ImageLayer i => <String, Object?>{
+        'type': 'image',
+        ...common,
+        'assetId': i.assetId,
+        'fit': i.fit.name,
+        'transform': i.transform.toJson(),
+      },
+    final TextLayer t => <String, Object?>{
+        'type': 'text',
+        ...common,
+        'text': t.text,
+        'transform': t.transform.toJson(),
+        'style': t.style.toJson(),
+      },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };
 }
