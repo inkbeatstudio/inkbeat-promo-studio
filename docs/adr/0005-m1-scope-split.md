@@ -1,6 +1,6 @@
 # ADR-0005: Розділення M1 на M1a і M1b
 
-**Статус:** Proposed — потрібна згода власника. **Дата:** 2026-12-06.
+**Статус:** Accepted (власник, 2026-12-06). **Дата:** 2026-12-06.
 
 ## Конфлікт
 - docs/08_ROADMAP.md: M1 = наскрізний зріз (image+audio, trim, title, save/reopen, preview, MP4, cancel); «No other features before pass».

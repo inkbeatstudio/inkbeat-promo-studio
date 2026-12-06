@@ -1,0 +1,266 @@
+import 'dart:convert';
+
+import 'model.dart';
+import 'time.dart';
+
+class ProjectFormatException implements Exception {
+  ProjectFormatException(this.errors);
+
+  final List<String> errors;
+
+  @override
+  String toString() => 'ProjectFormatException: ${errors.join('; ')}';
+}
+
+class ProjectTooNewException implements Exception {
+  ProjectTooNewException(this.schemaVersion);
+
+  final int schemaVersion;
+
+  @override
+  String toString() =>
+      'ProjectTooNewException: schema $schemaVersion is newer than supported $currentSchemaVersion';
+}
+
+typedef Migration = Map<String, Object?> Function(Map<String, Object?> json);
+
+final Map<int, Migration> migrations = <int, Migration>{};
+
+const Set<String> _knownTopLevel = <String>{
+  'schemaVersion', 'id', 'title', 'artist', 'canvas', 'durationUs', 'seed', 'assets', 'audio',
+  'layers', 'lyrics', 'createdAt', 'updatedAt',
+};
+
+Project decodeProject(String source) {
+  final Object? root;
+  try {
+    root = jsonDecode(source);
+  } on FormatException catch (e) {
+    throw ProjectFormatException(<String>['json: ${e.message}']);
+  }
+  if (root is! Map<String, Object?>) throw ProjectFormatException(<String>['root: must be an object']);
+  return projectFromJson(root);
+}
+
+Project projectFromJson(Map<String, Object?> input) {
+  var json = input;
+  final version = json['schemaVersion'];
+  if (version is! int) throw ProjectFormatException(<String>['schemaVersion: missing or not an integer']);
+  if (version > currentSchemaVersion) throw ProjectTooNewException(version);
+  if (version < 1) throw ProjectFormatException(<String>['schemaVersion: unsupported $version']);
+  for (var v = version; v < currentSchemaVersion; v++) {
+    final m = migrations[v];
+    if (m == null) throw ProjectFormatException(<String>['schemaVersion: no migration from $v']);
+    json = m(json);
+  }
+  final r = _Reader(json, '');
+  final canvasR = r.object('canvas');
+  final canvas = CanvasSpec(
+    width: canvasR.integer('width'),
+    height: canvasR.integer('height'),
+    fps: FrameRate(canvasR.integer('fpsNumerator'), canvasR.integer('fpsDenominator')),
+  );
+  final assets = <Asset>[];
+  for (final a in r.objects('assets')) {
+    final typeName = a.string('type');
+    final type = AssetType.values.where((t) => t.name == typeName).firstOrNull;
+    if (type == null) a.fail('type', 'unknown asset type $typeName');
+    assets.add(Asset(
+      id: a.string('id'),
+      path: a.string('path'),
+      type: type ?? AssetType.audio,
+      sha256: a.optString('sha256'),
+      originalName: a.optString('originalName'),
+      bytes: a.optInteger('bytes'),
+    ));
+  }
+  AudioTrack? audio;
+  if (json['audio'] != null) {
+    final ar = r.object('audio');
+    audio = AudioTrack(
+      assetId: ar.string('assetId'),
+      sourceStartUs: ar.optInteger('sourceStartUs') ?? 0,
+      gain: ar.optNumber('gain') ?? 1.0,
+    );
+  }
+  final layers = <Layer>[];
+  for (final l in r.objects('layers')) {
+    final type = l.string('type');
+    final id = l.string('id');
+    final startUs = l.integer('startUs');
+    final endUs = l.integer('endUs');
+    final z = l.optInteger('z') ?? 0;
+    switch (type) {
+      case 'image':
+        final fitName = l.optString('fit') ?? 'cover';
+        final fit = ImageFit.values.where((f) => f.name == fitName).firstOrNull;
+        if (fit == null) l.fail('fit', 'unknown fit $fitName');
+        layers.add(ImageLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          assetId: l.string('assetId'), fit: fit ?? ImageFit.cover,
+        ));
+      case 'text':
+        layers.add(TextLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          text: l.string('text'), x: l.optNumber('x') ?? 0.5, y: l.optNumber('y') ?? 0.75,
+        ));
+      default:
+        layers.add(UnknownLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
+        ));
+    }
+  }
+  final extra = <String, Object?>{
+    for (final e in json.entries)
+      if (!_knownTopLevel.contains(e.key)) e.key: e.value,
+  };
+  if (json['lyrics'] != null) extra['lyrics'] = json['lyrics'];
+  final project = Project(
+    id: r.string('id'),
+    title: r.optString('title') ?? '',
+    artist: r.optString('artist') ?? '',
+    canvas: canvas,
+    durationUs: r.integer('durationUs'),
+    seed: r.optInteger('seed') ?? 0,
+    assets: List<Asset>.unmodifiable(assets),
+    audio: audio,
+    layers: List<Layer>.unmodifiable(layers),
+    createdAt: r.optDate('createdAt'),
+    updatedAt: r.optDate('updatedAt'),
+    extra: Map<String, Object?>.unmodifiable(extra),
+  );
+  final errors = <String>[...r.errors, ...project.validate()];
+  if (errors.isNotEmpty) throw ProjectFormatException(errors);
+  return project;
+}
+
+Map<String, Object?> projectToJson(Project p) {
+  final extra = Map<String, Object?>.of(p.extra);
+  final lyrics = extra.remove('lyrics') ?? <Object?>[];
+  return <String, Object?>{
+    'schemaVersion': currentSchemaVersion,
+    'id': p.id,
+    'title': p.title,
+    'artist': p.artist,
+    'canvas': <String, Object?>{
+      'width': p.canvas.width,
+      'height': p.canvas.height,
+      'fpsNumerator': p.canvas.fps.numerator,
+      'fpsDenominator': p.canvas.fps.denominator,
+    },
+    'durationUs': p.durationUs,
+    'seed': p.seed,
+    'assets': <Object?>[
+      for (final a in p.assets)
+        <String, Object?>{
+          'id': a.id,
+          'path': a.path,
+          'type': a.type.name,
+          if (a.sha256 != null) 'sha256': a.sha256,
+          if (a.originalName != null) 'originalName': a.originalName,
+          if (a.bytes != null) 'bytes': a.bytes,
+        },
+    ],
+    'audio': p.audio == null
+        ? null
+        : <String, Object?>{
+            'assetId': p.audio!.assetId,
+            'sourceStartUs': p.audio!.sourceStartUs,
+            'gain': p.audio!.gain,
+          },
+    'layers': <Object?>[for (final l in p.layers) _layerToJson(l)],
+    'lyrics': lyrics,
+    if (p.createdAt != null) 'createdAt': p.createdAt!.toUtc().toIso8601String(),
+    if (p.updatedAt != null) 'updatedAt': p.updatedAt!.toUtc().toIso8601String(),
+    ...extra,
+  };
+}
+
+Map<String, Object?> _layerToJson(Layer l) {
+  final common = <String, Object?>{'id': l.id, 'startUs': l.startUs, 'endUs': l.endUs, 'z': l.z};
+  return switch (l) {
+    final ImageLayer i => <String, Object?>{'type': 'image', ...common, 'assetId': i.assetId, 'fit': i.fit.name},
+    final TextLayer t => <String, Object?>{'type': 'text', ...common, 'text': t.text, 'x': t.x, 'y': t.y},
+    final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
+  };
+}
+
+String encodeProject(Project p) => const JsonEncoder.withIndent('  ').convert(projectToJson(p));
+
+class _Reader {
+  _Reader(this.json, this.prefix, [List<String>? errors]) : errors = errors ?? <String>[];
+
+  final Map<String, Object?> json;
+  final String prefix;
+  final List<String> errors;
+
+  String _k(String key) => prefix.isEmpty ? key : '$prefix.$key';
+
+  void fail(String key, String message) => errors.add('${_k(key)}: $message');
+
+  String string(String key) {
+    final v = json[key];
+    if (v is String) return v;
+    fail(key, 'expected string');
+    return '';
+  }
+
+  String? optString(String key) {
+    final v = json[key];
+    if (v == null || v is String) return v as String?;
+    fail(key, 'expected string');
+    return null;
+  }
+
+  int integer(String key) {
+    final v = json[key];
+    if (v is int) return v;
+    if (v is double && v == v.truncateToDouble() && v.abs() < 9e15) return v.toInt();
+    fail(key, 'expected integer');
+    return 0;
+  }
+
+  int? optInteger(String key) => json[key] == null ? null : integer(key);
+
+  double? optNumber(String key) {
+    final v = json[key];
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    fail(key, 'expected number');
+    return null;
+  }
+
+  DateTime? optDate(String key) {
+    final s = optString(key);
+    if (s == null) return null;
+    final d = DateTime.tryParse(s);
+    if (d == null) fail(key, 'expected ISO-8601 date');
+    return d;
+  }
+
+  _Reader object(String key) {
+    final v = json[key];
+    if (v is Map<String, Object?>) return _Reader(v, _k(key), errors);
+    fail(key, 'expected object');
+    return _Reader(<String, Object?>{}, _k(key), errors);
+  }
+
+  List<_Reader> objects(String key) {
+    final v = json[key];
+    if (v == null) return <_Reader>[];
+    if (v is! List<Object?>) {
+      fail(key, 'expected array');
+      return <_Reader>[];
+    }
+    final out = <_Reader>[];
+    for (var i = 0; i < v.length; i++) {
+      final item = v[i];
+      if (item is Map<String, Object?>) {
+        out.add(_Reader(item, '${_k(key)}[$i]', errors));
+      } else {
+        errors.add('${_k(key)}[$i]: expected object');
+      }
+    }
+    return out;
+  }
+}

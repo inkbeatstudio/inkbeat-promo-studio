@@ -1,0 +1,324 @@
+import 'time.dart';
+
+const int currentSchemaVersion = 1;
+const int maxDurationUs = 15 * 60 * microsPerSecond;
+const int maxTextLength = 200;
+
+enum AssetType { audio, image, video }
+
+enum ImageFit { cover, contain }
+
+class CanvasSpec {
+  const CanvasSpec({required this.width, required this.height, required this.fps});
+
+  final int width;
+  final int height;
+  final FrameRate fps;
+
+  static const CanvasSpec vertical1080 = CanvasSpec(width: 1080, height: 1920, fps: FrameRate.fps30);
+
+  CanvasSpec copyWith({int? width, int? height, FrameRate? fps}) =>
+      CanvasSpec(width: width ?? this.width, height: height ?? this.height, fps: fps ?? this.fps);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CanvasSpec && other.width == width && other.height == height && other.fps == fps;
+
+  @override
+  int get hashCode => Object.hash(width, height, fps);
+}
+
+class Asset {
+  const Asset({
+    required this.id,
+    required this.path,
+    required this.type,
+    this.sha256,
+    this.originalName,
+    this.bytes,
+  });
+
+  final String id;
+  final String path;
+  final AssetType type;
+  final String? sha256;
+  final String? originalName;
+  final int? bytes;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Asset &&
+      other.id == id &&
+      other.path == path &&
+      other.type == type &&
+      other.sha256 == sha256 &&
+      other.originalName == originalName &&
+      other.bytes == bytes;
+
+  @override
+  int get hashCode => Object.hash(id, path, type, sha256, originalName, bytes);
+}
+
+class AudioTrack {
+  const AudioTrack({required this.assetId, this.sourceStartUs = 0, this.gain = 1.0});
+
+  final String assetId;
+  final int sourceStartUs;
+  final double gain;
+
+  AudioTrack copyWith({String? assetId, int? sourceStartUs, double? gain}) => AudioTrack(
+        assetId: assetId ?? this.assetId,
+        sourceStartUs: sourceStartUs ?? this.sourceStartUs,
+        gain: gain ?? this.gain,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is AudioTrack && other.assetId == assetId && other.sourceStartUs == sourceStartUs && other.gain == gain;
+
+  @override
+  int get hashCode => Object.hash(assetId, sourceStartUs, gain);
+}
+
+sealed class Layer {
+  const Layer({required this.id, required this.startUs, required this.endUs, required this.z});
+
+  final String id;
+  final int startUs;
+  final int endUs;
+  final int z;
+
+  bool activeAt(int timeUs) => timeUs >= startUs && timeUs < endUs;
+}
+
+class ImageLayer extends Layer {
+  const ImageLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    required this.assetId,
+    this.fit = ImageFit.cover,
+  });
+
+  final String assetId;
+  final ImageFit fit;
+
+  ImageLayer copyWith({String? assetId, ImageFit? fit, int? startUs, int? endUs}) => ImageLayer(
+        id: id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z,
+        assetId: assetId ?? this.assetId,
+        fit: fit ?? this.fit,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ImageLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.assetId == assetId &&
+      other.fit == fit;
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit);
+}
+
+class TextLayer extends Layer {
+  const TextLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    required this.text,
+    this.x = 0.5,
+    this.y = 0.75,
+  });
+
+  final String text;
+  final double x;
+  final double y;
+
+  TextLayer copyWith({String? text, double? x, double? y, int? startUs, int? endUs}) => TextLayer(
+        id: id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z,
+        text: text ?? this.text,
+        x: x ?? this.x,
+        y: y ?? this.y,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.text == text &&
+      other.x == x &&
+      other.y == y;
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, text, x, y);
+}
+
+class UnknownLayer extends Layer {
+  const UnknownLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    required this.type,
+    required this.raw,
+  });
+
+  final String type;
+  final Map<String, Object?> raw;
+}
+
+class Project {
+  const Project({
+    required this.id,
+    required this.title,
+    this.artist = '',
+    this.canvas = CanvasSpec.vertical1080,
+    required this.durationUs,
+    this.seed = 0,
+    this.assets = const <Asset>[],
+    this.audio,
+    this.layers = const <Layer>[],
+    this.createdAt,
+    this.updatedAt,
+    this.extra = const <String, Object?>{},
+  });
+
+  final String id;
+  final String title;
+  final String artist;
+  final CanvasSpec canvas;
+  final int durationUs;
+  final int seed;
+  final List<Asset> assets;
+  final AudioTrack? audio;
+  final List<Layer> layers;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final Map<String, Object?> extra;
+
+  int get frameCount => canvas.fps.frameCountFor(durationUs);
+
+  int get alignedDurationUs => canvas.fps.alignedDurationUs(durationUs);
+
+  Asset? assetById(String id) {
+    for (final a in assets) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  List<Layer> get layersByZ {
+    final sorted = List<Layer>.of(layers);
+    sorted.sort((a, b) => a.z.compareTo(b.z));
+    return sorted;
+  }
+
+  Project copyWith({
+    String? title,
+    String? artist,
+    CanvasSpec? canvas,
+    int? durationUs,
+    int? seed,
+    List<Asset>? assets,
+    AudioTrack? audio,
+    bool clearAudio = false,
+    List<Layer>? layers,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      Project(
+        id: id,
+        title: title ?? this.title,
+        artist: artist ?? this.artist,
+        canvas: canvas ?? this.canvas,
+        durationUs: durationUs ?? this.durationUs,
+        seed: seed ?? this.seed,
+        assets: assets ?? this.assets,
+        audio: clearAudio ? null : (audio ?? this.audio),
+        layers: layers ?? this.layers,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        extra: extra,
+      );
+
+  List<String> validate() {
+    final errors = <String>[];
+    if (id.isEmpty || !RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id)) {
+      errors.add('id: must be 1-64 characters [A-Za-z0-9_-]');
+    }
+    if (title.length > maxTextLength) errors.add('title: longer than $maxTextLength characters');
+    if (artist.length > maxTextLength) errors.add('artist: longer than $maxTextLength characters');
+    if (canvas.width < 16 || canvas.width > 4096 || canvas.width.isOdd) {
+      errors.add('canvas.width: must be an even number 16..4096');
+    }
+    if (canvas.height < 16 || canvas.height > 4096 || canvas.height.isOdd) {
+      errors.add('canvas.height: must be an even number 16..4096');
+    }
+    if (!canvas.fps.isValid) errors.add('canvas.fps: invalid frame rate ${canvas.fps}');
+    if (durationUs <= 0 || durationUs > maxDurationUs) {
+      errors.add('durationUs: must be 1..$maxDurationUs');
+    }
+    final ids = <String>{};
+    for (final a in assets) {
+      if (!ids.add(a.id)) errors.add('assets: duplicate id ${a.id}');
+      if (!isSafeRelativeAssetPath(a.path)) errors.add('assets.${a.id}.path: unsafe path');
+      if (a.sha256 != null && !RegExp(r'^[0-9a-f]{64}$').hasMatch(a.sha256!)) {
+        errors.add('assets.${a.id}.sha256: must be 64 lowercase hex characters');
+      }
+      if (a.bytes != null && a.bytes! < 0) errors.add('assets.${a.id}.bytes: negative');
+    }
+    final audio = this.audio;
+    if (audio != null) {
+      final a = assetById(audio.assetId);
+      if (a == null || a.type != AssetType.audio) {
+        errors.add('audio.assetId: must reference an audio asset');
+      }
+      if (audio.sourceStartUs < 0) errors.add('audio.sourceStartUs: negative');
+      if (audio.gain.isNaN || audio.gain < 0 || audio.gain > 4) errors.add('audio.gain: must be 0..4');
+    }
+    final layerIds = <String>{};
+    for (final l in layers) {
+      if (!layerIds.add(l.id)) errors.add('layers: duplicate id ${l.id}');
+      if (l.startUs < 0 || l.endUs <= l.startUs) errors.add('layers.${l.id}: requires 0 <= startUs < endUs');
+      switch (l) {
+        case final ImageLayer img:
+          final a = assetById(img.assetId);
+          if (a == null || a.type != AssetType.image) {
+            errors.add('layers.${img.id}.assetId: must reference an image asset');
+          }
+        case final TextLayer t:
+          if (t.text.length > maxTextLength) errors.add('layers.${t.id}.text: too long');
+          if (t.x.isNaN || t.x < 0 || t.x > 1 || t.y.isNaN || t.y < 0 || t.y > 1) {
+            errors.add('layers.${t.id}: x and y must be within 0..1');
+          }
+        case UnknownLayer():
+          break;
+      }
+    }
+    return errors;
+  }
+}
+
+bool isSafeRelativeAssetPath(String path) {
+  if (path.isEmpty || path.length > 260) return false;
+  if (path.contains('\\') || path.contains(':') || path.startsWith('/')) return false;
+  if (!path.startsWith('assets/')) return false;
+  for (final part in path.split('/')) {
+    if (part.isEmpty || part == '.' || part == '..') return false;
+  }
+  return !path.codeUnits.any((c) => c < 32);
+}

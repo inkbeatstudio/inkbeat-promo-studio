@@ -74,6 +74,10 @@ if ($gradle) {
 $null = Invoke-Step 'pub_get' 'flutter' @('pub', 'get') $App
 $null = Invoke-Step 'analyze' 'flutter' @('analyze', '--no-fatal-infos') $App
 $null = Invoke-Step 'test' 'flutter' @('test', '--reporter', 'expanded') $App
+$Core = Join-Path $RepoRoot 'packages\project_core'
+$null = Invoke-Step 'core_pub_get' 'flutter' @('pub', 'get') $Core
+$null = Invoke-Step 'core_analyze' 'flutter' @('analyze', '--no-fatal-infos') $Core
+$null = Invoke-Step 'core_test' 'flutter' @('test', '--reporter', 'expanded') $Core
 
 $py = (Get-Command python -ErrorAction SilentlyContinue)
 if (-not $py) { $py = (Get-Command py -ErrorAction SilentlyContinue) }

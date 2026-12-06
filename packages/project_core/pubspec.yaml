@@ -1,0 +1,11 @@
+name: project_core
+description: InkBeat project model, timing math and storage.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
