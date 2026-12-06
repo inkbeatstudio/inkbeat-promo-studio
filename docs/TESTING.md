@@ -23,5 +23,26 @@
 
 Лог: `build-logs/verify-selftest.log` (не комітиться; відтворюється командою вище).
 
-## Наступний запис має бути з машини власника
-`tools/doctor.ps1` → `tools/bootstrap.ps1` (див. docs/SETUP_WINDOWS.md).
+
+## 2026-12-06 15:30 — M0, Windows-ноутбук (цільова машина)
+
+`powershell -ExecutionPolicy Bypass -File tools\doctor.ps1` — **скрипт відпрацював** (після виправлення кодування, коміт ce4690a). Рівень: VERIFIED-TARGET.
+
+| Перевірка | Результат |
+|---|---|
+| ОС | Windows 10 Enterprise LTSC, build 17763, 64-bit — PASS |
+| CPU / RAM | i5-8265U 4C/8T / 7,9 ГБ — PASS |
+| GPU | NVIDIA MX230 (драйвер 32.0.15.8253, 2026-04-15); Intel UHD 620 (драйвер 26.20.100.6911, **2019-05-28**) |
+| Диск | 68,8 ГБ вільно на D: — PASS |
+| Git | 2.55.0 — PASS |
+| Visual Studio C++ | Community 2022 17.14 — PASS |
+| Windows SDK | 10.0.26100.0 — PASS |
+| **H.264 енкодери MF** | Intel Quick Sync Video H.264 Encoder MFT (апаратний); H264 Encoder MFT (програмний) — PASS |
+| **AAC енкодер MF** | Microsoft AAC Audio Encoder MFT — PASS |
+| Python / ffprobe | 3.14.7 / 9.0.1 (gyan.dev) |
+| Flutter | FAIL — не встановлено |
+| Android SDK / adb | FAIL — не встановлено |
+| Developer Mode | WARN — вимкнено |
+| Java | WARN — не в PATH (достатньо JBR з Android Studio) |
+
+Висновок: експорт H.264/AAC засобами Windows на базовій машині можливий (ризик R2 знято). Драйвер Intel UHD 620 від 2019 р. — апаратний енкодер може поводитись нестабільно; програмний H264 MFT лишається запасним шляхом (ADR-0003).

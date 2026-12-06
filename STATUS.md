@@ -13,7 +13,8 @@ Gate M0 = «hello app збирається і запускається на Wind
 | ADR 0001–0007, `docs/11_M0_ANALYSIS.md` (10 конфліктів, 10 ризиків) | документ |
 | `tools/toolchain.json` — Flutter 3.50.2 закріплено за тегом | candidate |
 | `apps/studio` — hello app + віджет-тести + тест токенів | **UNVERIFIED** |
-| `tools/doctor.ps1`, `tools/bootstrap.ps1` | **UNVERIFIED** |
+| `tools/doctor.ps1` | **VERIFIED-TARGET** (Windows 10 LTSC 17763, 2026-12-06): H.264 Quick Sync + програмний H.264, AAC — є |
+| `tools/bootstrap.ps1` | **UNVERIFIED** |
 | Збірки Windows / Android / iOS | **BLOCKED** до запуску на ноутбуці |
 
 Деталі: `docs/TESTING.md`.
@@ -25,7 +26,7 @@ Gate M0 = «hello app збирається і запускається на Wind
 4. GitHub-репозиторій (приватний) і CI — див. docs/GITHUB.md.
 
 ## Наступні кроки
-1. На Windows-ноутбуці (docs/SETUP_WINDOWS.md): Flutter 3.50.2, VS 2022 C++, Android SDK; `tools\doctor.ps1`, потім `tools\bootstrap.ps1` з підключеним телефоном.
+1. На Windows-ноутбуці (docs/SETUP_WINDOWS.md): встановити Flutter 3.50.2 і Android SDK, увімкнути Developer Mode (VS 2022 C++ і Windows SDK уже є); повторити `tools\doctor.ps1`, потім `tools\bootstrap.ps1` з підключеним телефоном.
 2. Виправити помилки за логами `build-logs\doctor-*.json`, `build-logs\m0-*\summary.json`, доки всі кроки bootstrap не стануть PASS.
 3. Після gate M0: записати версії ОС/пристроїв і енкодери H.264/AAC → закомітити `pubspec.lock` і платформні папки → **M1a** за ADR-0003/0004:
    1. `packages/project_core`: раціональний час, схема v1 + міграції, атомарне збереження з `.bak`, санітизація імен — з юніт-тестами;
@@ -36,7 +37,7 @@ Gate M0 = «hello app збирається і запускається на Wind
 
 ## Відомі дефекти / ризики
 - Dart- і PowerShell-код ще не компілювався: можливі дрібні помилки на першому запуску.
-- `tools/doctor.ps1` викликає Media Foundation через P/Invoke — найризикованіша частина.
+- Драйвер Intel UHD 620 датований 2019 р.: апаратний H.264 може бути нестабільним — тримати програмний fallback.
 - Inno Setup просить комерційну ліцензію для комерційного використання (ADR-0007).
 - Цілі продуктивності (docs/07) не виміряно.
 
