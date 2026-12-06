@@ -1,4 +1,9 @@
 analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
   language:
     strict-casts: true
     strict-raw-types: true
