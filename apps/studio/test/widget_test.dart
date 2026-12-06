@@ -161,9 +161,11 @@ void main() {
       await settleIo(tester);
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('preview')), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: find.byType(Scrollable).last);
+      final editorScrollable =
+          find.descendant(of: find.byKey(const Key('editorScroll')), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: editorScrollable);
       expect(find.byKey(const Key('importAudio')), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: editorScrollable);
       expect(tester.takeException(), isNull);
     });
   }

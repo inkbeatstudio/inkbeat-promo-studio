@@ -297,12 +297,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                   ),
                   SizedBox(
                     width: 460,
-                    child: ListView(padding: const EdgeInsets.all(Space.l), children: panel),
+                    child: ListView(key: const Key('editorScroll'), padding: const EdgeInsets.all(Space.l), children: panel),
                   ),
                 ],
               );
             }
             return ListView(
+              key: const Key('editorScroll'),
               padding: const EdgeInsets.all(Space.l),
               children: <Widget>[
                 SizedBox(height: 420, child: preview),
