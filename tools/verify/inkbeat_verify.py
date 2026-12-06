@@ -547,16 +547,26 @@ def cmd_licenses(a) -> int:
         if os.path.normcase(root) == os.path.normcase(app):
             continue
         files = []
+        lic_dir = root
         if os.path.isdir(root):
             files = sorted(fn for fn in os.listdir(root) if LICENSE_FILE_RE.match(fn))
+        if not files and name in SDK_PACKAGES:
+            up = root
+            for _ in range(3):
+                up = os.path.dirname(up)
+                if os.path.isdir(up):
+                    found = sorted(fn for fn in os.listdir(up) if LICENSE_FILE_RE.match(fn))
+                    if found:
+                        files, lic_dir = found, up
+                        break
         if not files:
             spdx = "MISSING"
             note = "no LICENSE file in package root"
         else:
-            with open(os.path.join(root, files[0]), encoding="utf-8", errors="replace") as f:
+            with open(os.path.join(lic_dir, files[0]), encoding="utf-8", errors="replace") as f:
                 text = f.read()
             spdx = classify_license(text)
-            note = files[0]
+            note = os.path.relpath(os.path.join(lic_dir, files[0]), root).replace(os.sep, "/")
             if name in SDK_PACKAGES:
                 note += " (Flutter SDK; full notices via LicenseRegistry/showLicensePage)"
                 if name == "sky_engine" and spdx != "BSD-3-Clause":

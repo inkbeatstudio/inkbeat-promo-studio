@@ -12,7 +12,7 @@ Gate M0 = «hello app збирається і запускається на Wind
 | `spec/design_tokens.json` доповнено, усі 32 пари ≥ WCAG AA | **VERIFIED-LINUX** |
 | ADR 0001–0007, `docs/11_M0_ANALYSIS.md` (10 конфліктів, 10 ризиків) | документ |
 | `tools/toolchain.json` — Flutter 3.50.2 закріплено за тегом | candidate |
-| `apps/studio` — hello app + віджет-тести + тест токенів | **UNVERIFIED** |
+| `apps/studio` — hello app + віджет-тести + тест токенів | **VERIFIED-TARGET**: `analyze` PASS, `test` 22/22 PASS на Windows; збірка exe — чекає компонентів VS |
 | `tools/doctor.ps1` | **VERIFIED-TARGET** (Windows 10 LTSC 17763, 2026-12-06): H.264 Quick Sync + програмний H.264, AAC — є |
 | `tools/bootstrap.ps1` | **UNVERIFIED** |
 | Збірки Windows / Android / iOS | **BLOCKED** до запуску на ноутбуці |
@@ -37,6 +37,8 @@ Gate M0 = «hello app збирається і запускається на Wind
 4. Після M1 — етап Android та iOS на реальних пристроях (ADR-0008).
 
 ## Відомі дефекти / ризики
+- Flutter 3.47+ позначив `package:flutter/material.dart` як deprecated на користь пакета `material_ui`: міграцію робимо в M1 після ліцензійного аудиту пакета.
+- `flutter create` згенерував стандартну іконку Flutter, заголовок вікна `inkbeat_studio` і шаблонний README у `apps/studio` — замінити на власні до будь-якого показу.
 - Dart- і PowerShell-код ще не компілювався: можливі дрібні помилки на першому запуску.
 - Драйвер Intel UHD 620 датований 2019 р.: апаратний H.264 може бути нестабільним — тримати програмний fallback.
 - Inno Setup просить комерційну ліцензію для комерційного використання (ADR-0007).

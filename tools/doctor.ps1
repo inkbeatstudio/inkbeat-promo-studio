@@ -67,14 +67,28 @@ if (-not $flutter) {
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if (Test-Path $vswhere) {
-  $vs = Get-ToolOutput $vswhere @('-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-format', 'json')
+  $vs = Get-ToolOutput $vswhere @('-latest', '-products', '*', '-format', 'json')
   $vsInfo = $null
   try { $vsInfo = $vs.text | ConvertFrom-Json } catch { }
   if ($vsInfo -and @($vsInfo).Count -gt 0) {
     $v = @($vsInfo)[0]
-    Add-Check 'visual_studio_cpp' 'PASS' ("{0} {1}" -f $v.displayName, $v.installationVersion)
-  } else { Add-Check 'visual_studio_cpp' 'FAIL' "No Visual Studio with 'Desktop development with C++' (VC.Tools.x86.x64)" }
-} else { Add-Check 'visual_studio_cpp' 'FAIL' 'vswhere.exe not found: install Visual Studio 2022 Community/Build Tools with C++ workload' }
+    Add-Check 'visual_studio' 'INFO' ("{0} {1} at {2}" -f $v.displayName, $v.installationVersion, $v.installationPath)
+    $required = [ordered]@{
+      'Microsoft.VisualStudio.Workload.NativeDesktop' = 'Desktop development with C++ (workload)'
+      'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' = 'MSVC x64/x86 build tools'
+      'Microsoft.VisualStudio.Component.VC.CMake.Project' = 'C++ CMake tools for Windows'
+    }
+    $missing = @()
+    foreach ($id in $required.Keys) {
+      $hit = Get-ToolOutput $vswhere @('-latest', '-products', '*', '-requires', $id, '-property', 'instanceId')
+      if (-not $hit.text.Trim()) { $missing += ("{0} [{1}]" -f $required[$id], $id) }
+    }
+    $sdkHit = Get-ToolOutput $vswhere @('-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.Windows10SDK', 'Microsoft.VisualStudio.Component.Windows11SDK.*', '-requiresAny', '-property', 'instanceId')
+    if (-not $sdkHit.text.Trim()) { Add-Check 'visual_studio_sdk' 'WARN' 'Windows 10/11 SDK component not reported by vswhere (check in Visual Studio Installer)' }
+    if ($missing.Count -eq 0) { Add-Check 'visual_studio_cpp' 'PASS' 'all components required by Flutter are installed' }
+    else { Add-Check 'visual_studio_cpp' 'FAIL' ("Visual Studio Installer > Modify > add: " + ($missing -join '; ')) }
+  } else { Add-Check 'visual_studio_cpp' 'FAIL' 'No Visual Studio installation found' }
+} else { Add-Check 'visual_studio_cpp' 'FAIL' 'vswhere.exe not found: install Visual Studio 2022 Community with Desktop development with C++' }
 
 $kits = $null
 try { $kits = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -ErrorAction Stop } catch { }

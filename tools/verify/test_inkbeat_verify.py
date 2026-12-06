@@ -236,6 +236,30 @@ class LicenseTests(unittest.TestCase):
         self.assertNotIn("app", dec)
         self.assertTrue(os.path.getsize(md) > 0)
 
+    def test_sdk_package_uses_sdk_root_license(self):
+        root = tempfile.mkdtemp(prefix="inkbeat_sdk_")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        sdk = os.path.join(root, "flutter")
+        os.makedirs(os.path.join(sdk, "packages", "flutter_test"))
+        with open(os.path.join(sdk, "LICENSE"), "w", encoding="utf-8") as f:
+            f.write(self.BSD3)
+        app = os.path.join(root, "app")
+        os.makedirs(os.path.join(app, ".dart_tool"))
+        cfg = {"configVersion": 2, "packages": [
+            {"name": "app", "rootUri": "../", "packageUri": "lib/"},
+            {"name": "flutter_test", "rootUri": "file://" + os.path.join(sdk, "packages", "flutter_test").replace(os.sep, "/"),
+             "packageUri": "lib/"},
+            {"name": "random_pkg", "rootUri": "file://" + os.path.join(sdk, "packages", "flutter_test").replace(os.sep, "/"),
+             "packageUri": "lib/"}]}
+        with open(os.path.join(app, ".dart_tool", "package_config.json"), "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        out = os.path.join(root, "r.json")
+        self.assertEqual(iv.main(["licenses", "--app", app, "--json", out]), 1)
+        with open(out, encoding="utf-8") as f:
+            dec = {p["package"]: (p["license"], p["decision"]) for p in json.load(f)["packages"]}
+        self.assertEqual(dec["flutter_test"], ("BSD-3-Clause", "allow"))
+        self.assertEqual(dec["random_pkg"], ("MISSING", "deny"))
+
     def test_missing_config_is_tool_error(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)

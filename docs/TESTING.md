@@ -49,3 +49,16 @@
 
 ## 2026-12-06 15:46 — doctor після встановлення Flutter (Windows)
 `tools\doctor.ps1`: **No FAIL checks**. Flutter 3.50.2 (framework 7ba05ddf9b7a, Dart 3.14.2) — PASS; Developer Mode — PASS; Android SDK і Java — WARN (Android відкладено, ADR-0008). Рівень: VERIFIED-TARGET.
+
+## 2026-12-06 15:48 — перший `bootstrap.ps1` (Windows)
+| Крок | Результат |
+|---|---|
+| flutter_version | PASS (3.50.2) |
+| flutter_create | PASS, 86 файлів (windows/, android/, ios/); `lib/`, `test/`, `pubspec.yaml` не змінено; `analysis_options.yaml` доповнено виключеннями build/ і платформних папок |
+| pub_get | PASS |
+| analyze | PASS, 5 info: `package:flutter/material.dart` deprecated після 3.47 на користь `package:material_ui` |
+| test | **PASS 22/22** (16 матриця розмірів/тексту/тем, тема, ліцензії, touch target, 3 токени) |
+| license_audit | FAIL — дефект інструмента: `flutter_test` не має LICENSE у корені пакета (ліцензія в корені SDK). Виправлено, +1 тест |
+| build_windows | FAIL — «Unable to find suitable Visual Studio toolchain»; `doctor.ps1` перевіряв лише VC.Tools. Doctor доповнено перевіркою workload NativeDesktop і C++ CMake tools |
+
+Рівень: VERIFIED-TARGET. Перший реальний доказ, що Dart-код застосунку компілюється і тести проходять.
