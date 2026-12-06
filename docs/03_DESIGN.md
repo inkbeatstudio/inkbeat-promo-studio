@@ -1,0 +1,11 @@
+# Дизайн-система
+Стиль: професійна музична студія, графіт, нейтральні поверхні, один холодний акцент. Не використовувати неонові градієнти, зайві glow, AI-іконки. Логотип: оригінальний силует чорної панами без обличчя; монохромний, читабельний на 24px. Макет у design/ — чернетка, не затверджений бренд.
+Токени: bg #101216, panel #191C22, raised #242832, text #F2F4F7, muted #A7AFBD, accent #9AB8FF, danger #F28B82, success #79C7A4. Світла тема bg #F5F6F8, panel #FFFFFF, text #161922, accent #3159A8. Контраст WCAG AA перевірити. Шрифт системний або Noto Sans після перевірки OFL; кирилиця обов’язкова. 4/8px spacing, radius 8/12/16, 44–48 logical px touch target. Текст 14–16, заголовки 20–28, timeline 12. Не фіксувати висоту текстових блоків.
+## Desktop
+1280×720 і 1366×768: sidebar 200 (collapse 56), центральний preview, inspector 280 (collapse), timeline знизу 180–260, верхня панель save/undo/export. Resize panels; scroll; keyboard Space play, Ctrl+Z/Y, Ctrl+S, Delete, arrows frame seek. Не перехоплювати команди у текстових полях. 1024×600: inspector drawer, timeline collapse.
+## Mobile
+360×640 і більше: Home/Projects/Templates/Settings; редактор full screen, preview 9:16, transport, waveform trim, нижня панель Audio/Text/Style/Effects. Bottom sheet для параметрів, клавіатура не перекриває поля, safe area, landscape optional. Export sheet: preset, duration, size estimate, destination, cancel. Android back та iOS gestures з підтвердженням незбережених змін.
+## Екрани і стани
+Onboarding (без логіну), Home, project list, import picker, template gallery з локальними thumbnails, editor, lyrics editor, beat editor, artist kit, campaign wizard, render queue, export result, settings, model manager, licenses, help, recovery. Для кожного: empty/loading/ready/error/cancelled/permission denied/low storage/offline. Помилка містить дію повторити або змінити формат; не показувати stack trace користувачу. Screen reader labels, focus order, reduced motion, text scale 200%, UA/EN, pluralization.
+## Safe zones
+Шаблонні направляючі для соцмереж, не гарантія поточних UI платформ. Початково 10% з боків, 15% зверху, 20% знизу; редаговані. Не рендерити guides. Preview fit/fill/crop, checkerboard transparency. Експорт без watermark у beta.

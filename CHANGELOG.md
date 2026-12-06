@@ -1,0 +1,16 @@
+# Журнал змін
+
+## 2026-12-06 — M0 (gate не закрито)
+### Додано
+- Blueprint v1.0, правила розробки (CONTRIBUTING.md), стартове завдання (docs/00_START.md).
+- `tools/toolchain.json`: Flutter 3.50.2 stable (framework 7ba05ddf9b7a, engine 243fd893673d), Android minSdk 24, VS 2022 C++.
+- ADR 0001–0007, аналіз конфліктів і ризиків (`docs/11_M0_ANALYSIS.md`).
+- `tools/verify/inkbeat_verify.py`: `fixtures`, `probe`, `sync`, `licenses`, `tokens` + 22 тести.
+- `tools/doctor.ps1`: діагностика Windows, Android-пристрою, H.264/AAC енкодерів Media Foundation.
+- `tools/bootstrap.ps1`: прогін gate M0 з логами.
+- `apps/studio`: hello app без сторонніх пакетів + віджет-тести і тест токенів.
+- `docs/SETUP_WINDOWS.md`, `docs/GITHUB.md`, `docs/TESTING.md`, `tests/fixtures/README.md`.
+### Змінено
+- `spec/design_tokens.json`: danger/success/onAccent; для світлої теми raised/muted/danger/success (усі пари ≥4,5:1).
+- `spec/features.json`: F00 (M0); F01 — пропозиція M1a/M1b.
+- Код без коментарів (правило CONTRIBUTING.md).

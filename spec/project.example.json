@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "demo",
+  "title": "Demo",
+  "artist": "InkBeat",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fpsNumerator": 30,
+    "fpsDenominator": 1
+  },
+  "durationUs": 15000000,
+  "seed": 42,
+  "assets": [
+    {
+      "id": "audio1",
+      "path": "assets/demo.wav",
+      "type": "audio"
+    },
+    {
+      "id": "cover1",
+      "path": "assets/cover.png",
+      "type": "image"
+    }
+  ],
+  "audio": {
+    "assetId": "audio1",
+    "sourceStartUs": 0,
+    "gain": 1
+  },
+  "layers": [
+    {
+      "id": "bg",
+      "type": "image",
+      "assetId": "cover1",
+      "startUs": 0,
+      "endUs": 15000000,
+      "z": 0,
+      "fit": "cover"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "Demo",
+      "startUs": 0,
+      "endUs": 15000000,
+      "z": 1,
+      "x": 0.5,
+      "y": 0.75
+    }
+  ],
+  "lyrics": []
+}

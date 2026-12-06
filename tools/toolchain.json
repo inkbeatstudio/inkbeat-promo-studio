@@ -1,0 +1,33 @@
+{
+  "flutter": {
+    "channel": "stable",
+    "version": "3.50.2",
+    "frameworkRevision": "7ba05ddf9b7af365a5d690bd7c42718d74a17a75",
+    "engineRevision": "243fd893673d44defeb76ee3f6d310a5f386b419",
+    "status": "candidate",
+    "evidence": "Тег 3.50.2 звірено з github.com/flutter/flutter 2026-12-06. Збірка на Windows/Android ще не виконувалась."
+  },
+  "android": {
+    "minSdk": 24,
+    "compileSdk": "flutter default for 3.50.2",
+    "targetSdk": "flutter default for 3.50.2; verify Play target-API rule at submission",
+    "jdk": "17 (Temurin or Android Studio bundled JBR); 21 acceptable if generated Gradle/AGP accept it",
+    "status": "candidate",
+    "evidence": "docs.flutter.dev supported-platforms lists Android 24+ as supported (checked 2026-12-06)."
+  },
+  "windows": {
+    "os": "Windows 10/11 x64 (target baseline: Windows 10 Enterprise LTSC 2019, build 17763)",
+    "visualStudio": "Visual Studio 2022 Community or Build Tools, workload 'Desktop development with C++'",
+    "developerMode": "required for plugin symlinks",
+    "status": "candidate"
+  },
+  "ios": {
+    "host": "macOS with current Xcode (not available yet)",
+    "status": "blocked: no Mac / macOS runner approved"
+  },
+  "devTools": {
+    "python": ">=3.8 (stdlib only) for tools/verify",
+    "ffmpeg": "any recent build, developer verification only, never redistributed",
+    "git": ">=2.40"
+  }
+}

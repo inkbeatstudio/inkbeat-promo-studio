@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "midnight_cover",
+  "version": 1,
+  "category": "motion",
+  "requiredAssets": [
+    "cover",
+    "audio"
+  ],
+  "aspectRatios": [
+    "9:16",
+    "1:1"
+  ],
+  "parameters": {
+    "zoom": {
+      "type": "number",
+      "min": 1,
+      "max": 1.2,
+      "default": 1.05
+    }
+  },
+  "layers": [
+    {
+      "type": "image",
+      "source": "cover",
+      "animation": "slow_zoom"
+    },
+    {
+      "type": "text",
+      "source": "title"
+    }
+  ],
+  "license": "original-project-asset",
+  "performanceTier": "low"
+}

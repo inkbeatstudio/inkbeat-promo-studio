@@ -1,0 +1,145 @@
+[
+  {
+    "id": "F00",
+    "milestone": "M0",
+    "name": "Середовище та hello app",
+    "requirements": "Environment doctor, pinned Flutter, hello app Windows/Android, codec probe, dependency audit, ADR",
+    "acceptance": "tools/bootstrap.ps1 PASS на Windows і фізичному Android; doctor.json показує H.264/AAC енкодери; iOS feasibility записано",
+    "status": "in_progress",
+    "evidence": "2026-12-06: скрипти й hello app написано, ще не запускались на Windows/Android; інструменти перевірки протестовано на Linux"
+  },
+  {
+    "id": "F01",
+    "milestone": "M1",
+    "name": "Проєкти",
+    "requirements": "Створення, дублювання, перейменування, пошук, архів, відновлення, імпорт/експорт пакета",
+    "acceptance": "Після перезапуску зберігаються всі налаштування; пошкоджений файл не знищує резервну копію",
+    "status": "planned",
+    "split": {
+      "M1a": "створення, збереження/відкриття, автозбереження з .bak",
+      "M1b": "дублювання, перейменування, пошук, архів, відновлення, пакет .inkbeat"
+    },
+    "note": "Розділення запропоновано в docs/adr/0005 — потрібна згода власника"
+  },
+  {
+    "id": "F02",
+    "milestone": "M1",
+    "name": "Медіа",
+    "requirements": "MP3 WAV M4A; PNG JPEG; далі FLAC MP4 MOV WebP за capability probe",
+    "acceptance": "Некоректний файл має зрозумілу помилку; оригінал незмінний",
+    "status": "planned"
+  },
+  {
+    "id": "F03",
+    "milestone": "M1",
+    "name": "Експорт",
+    "requirements": "9:16 1080p30, H.264/AAC, 720p fallback, progress cancel",
+    "acceptance": "Файл декодується, правильні розміри, звук, тривалість",
+    "status": "planned",
+    "verification": "tools/verify/inkbeat_verify.py probe + sync (протестовано на еталонних файлах)"
+  },
+  {
+    "id": "F04",
+    "milestone": "M2",
+    "name": "Timeline",
+    "requirements": "Trim split snap zoom scrub, шари, undo redo, keyframes position scale opacity rotation",
+    "acceptance": "Preview та export збігаються в межах одного кадру для таймінгу",
+    "status": "planned"
+  },
+  {
+    "id": "F05",
+    "milestone": "M2",
+    "name": "Текст",
+    "requirements": "Шрифти, обведення, тінь, вирівнювання, safe zones, кирилиця, перенесення",
+    "acceptance": "Довгі рядки не обрізані, шрифт має fallback",
+    "status": "planned"
+  },
+  {
+    "id": "F06",
+    "milestone": "M2",
+    "name": "Шаблони",
+    "requirements": "Minimal, vinyl, player, cover, waveform, spectrum, teaser, retro, cinematic, split",
+    "acceptance": "Кожен шаблон реально рендериться, редагується, має ліцензію",
+    "status": "planned"
+  },
+  {
+    "id": "F07",
+    "milestone": "M3",
+    "name": "DSP",
+    "requirements": "FFT, RMS, peak, onset, beat grid, BPM, confidence, ручне виправлення",
+    "acceptance": "Синтетичний click track 90/120/140/170 BPM; half/double tempo correction",
+    "status": "planned"
+  },
+  {
+    "id": "F08",
+    "milestone": "M3",
+    "name": "Hook finder",
+    "requirements": "Енергія, повтори, вокальні акценти, ранжування 10/15/30/60 сек",
+    "acceptance": "Показує причини та невпевненість; не гарантує популярність",
+    "status": "planned"
+  },
+  {
+    "id": "F09",
+    "milestone": "M3",
+    "name": "Visualizer",
+    "requirements": "Bars, circle, wave, particles, bass pulse, smoothing attack/release",
+    "acceptance": "Однакові дані аналізу в preview/export, тиша не створює фальшивих ударів",
+    "status": "planned"
+  },
+  {
+    "id": "F10",
+    "milestone": "M4",
+    "name": "Lyrics",
+    "requirements": "Ручний tap sync, TXT/LRC/SRT/VTT, word timestamps, karaoke, optional Whisper",
+    "acceptance": "Редагування таймінгів, імпорт/експорт roundtrip; спів перевіряється вручну",
+    "status": "planned"
+  },
+  {
+    "id": "F11",
+    "milestone": "M4",
+    "name": "Motion cover",
+    "requirements": "Pan zoom, grain, rain, fog, snow, light leaks, layered parallax",
+    "acceptance": "Детермінований seed, обмеження спалахів, плавний цикл",
+    "status": "planned"
+  },
+  {
+    "id": "F12",
+    "milestone": "M5",
+    "name": "Rhythm",
+    "requirements": "Tiles, Jump, Runner; автоматичне відео, пізніше Play & Record",
+    "acceptance": "Події прив’язані до beat grid, фізика незалежна від FPS",
+    "status": "planned"
+  },
+  {
+    "id": "F13",
+    "milestone": "M5",
+    "name": "Campaign",
+    "requirements": "3–30 роликів, різні фрагменти, seed, шаблони, черга, повтор невдалих",
+    "acceptance": "Немає дублікатів за конфігурацією, частковий збій не втрачає готові файли",
+    "status": "planned"
+  },
+  {
+    "id": "F14",
+    "milestone": "M5",
+    "name": "Marketing",
+    "requirements": "Локальні шаблони описів UA/EN, календар, CSV/ICS, QR, artist kit",
+    "acceptance": "Без LLM/API; редаговані тексти, коректні URL",
+    "status": "planned"
+  },
+  {
+    "id": "F15",
+    "milestone": "M6",
+    "name": "Release",
+    "requirements": "Windows installer, Android AAB/APK, iOS archive, privacy, accessibility",
+    "acceptance": "Реальні пристрої, чисте встановлення, оновлення, видалення",
+    "status": "planned"
+  },
+  {
+    "id": "F16",
+    "milestone": "Later",
+    "name": "Optional",
+    "requirements": "Стеми, локальна LLM, генеративне відео, sync, analytics, магазин шаблонів",
+    "acceptance": "Лише після benchmark, ліцензій та бюджету; не частина безкоштовного ядра",
+    "status": "planned"
+  }
+]

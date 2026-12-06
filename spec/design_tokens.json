@@ -1,0 +1,49 @@
+{
+  "dark": {
+    "background": "#101216",
+    "panel": "#191C22",
+    "raised": "#242832",
+    "text": "#F2F4F7",
+    "muted": "#A7AFBD",
+    "accent": "#9AB8FF",
+    "onAccent": "#101216",
+    "danger": "#F28B82",
+    "success": "#79C7A4"
+  },
+  "light": {
+    "background": "#F5F6F8",
+    "panel": "#FFFFFF",
+    "raised": "#ECEEF2",
+    "text": "#161922",
+    "muted": "#5A6372",
+    "accent": "#3159A8",
+    "onAccent": "#FFFFFF",
+    "danger": "#B3261E",
+    "success": "#1E7A52"
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "radius": [
+    8,
+    12,
+    16
+  ],
+  "touchTarget": 48,
+  "typography": {
+    "body": [
+      14,
+      16
+    ],
+    "heading": [
+      20,
+      28
+    ],
+    "timeline": 12
+  }
+}
