@@ -22,6 +22,13 @@ Future<void> settleIo(WidgetTester tester) async {
   await tester.pump();
 }
 
+Future<void> pumpUntilFound(WidgetTester tester, Finder finder, {int attempts = 100}) async {
+  for (var i = 0; i < attempts && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<Fakes> pumpApp(
   WidgetTester tester,
   Size logical, {
@@ -112,15 +119,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('newProjectTitle')), 'Night in the city');
     await tester.tap(find.byKey(const Key('createProjectButton')));
-    await settleIo(tester);
+    await pumpUntilFound(tester, find.byType(EditorScreen));
     await tester.pumpAndSettle();
     expect(find.byType(EditorScreen), findsOneWidget);
     expect(find.byKey(const Key('importAudio')), findsOneWidget);
     final exportButton = tester.widget<ButtonStyleButton>(find.byKey(const Key('exportButton')));
     expect(exportButton.onPressed, isNull);
     await tester.pageBack();
-    await settleIo(tester);
-    await settleIo(tester);
+    await pumpUntilFound(tester, find.text('Night in the city'));
     await tester.pumpAndSettle();
     expect(find.text('Night in the city'), findsOneWidget);
   });
@@ -155,7 +161,10 @@ void main() {
       await settleIo(tester);
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('preview')), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: find.byType(Scrollable).last);
       expect(find.byKey(const Key('importAudio')), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: find.byType(Scrollable).last);
+      expect(tester.takeException(), isNull);
     });
   }
 }
