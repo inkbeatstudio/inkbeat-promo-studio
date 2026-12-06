@@ -12,6 +12,7 @@ typedef struct ib_audio_info {
   int32_t sample_rate;
   int32_t channels;
   int64_t duration_us;
+  int32_t compressed;
 } ib_audio_info;
 
 IB_API int32_t ib_version(void);

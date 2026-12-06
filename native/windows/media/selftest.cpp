@@ -157,8 +157,8 @@ int Decode(const std::string& in) {
     }
   }
   ib_audio_close(d);
-  std::printf("{\"ok\":true,\"sampleRate\":%d,\"channels\":%d,\"durationUs\":%lld,\"frames\":%lld,\"peak\":%.4f,\"onsetsMs\":[",
-              info.sample_rate, info.channels, static_cast<long long>(info.duration_us), static_cast<long long>(frames), peak);
+  std::printf("{\"ok\":true,\"sampleRate\":%d,\"channels\":%d,\"compressed\":%d,\"durationUs\":%lld,\"frames\":%lld,\"peak\":%.4f,\"onsetsMs\":[",
+              info.sample_rate, info.channels, info.compressed, static_cast<long long>(info.duration_us), static_cast<long long>(frames), peak);
   for (size_t i = 0; i < onsets.size(); ++i) std::printf("%s%.3f", i ? "," : "", onsets[i]);
   std::printf("],\"seekProbeFrames\":%lld}\n", static_cast<long long>(seek_frames));
   return 0;

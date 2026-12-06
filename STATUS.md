@@ -1,6 +1,6 @@
 # Стан проєкту
 
-**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — **gate пройдено 2026-12-06** · **M1a (Windows) — у роботі, частини 1–2/5 написано** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** готовий до старту
+**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — **gate пройдено 2026-12-06** · **M1a (Windows) — у роботі: частина 1 перевірена, частина 2 перевірена з виправленнями (повторний прогін)** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** готовий до старту
 
 ## Gate M0 (Windows) — PASS
 `tools\bootstrap.ps1`, 2026-12-06 19:27, Windows 10 Enterprise LTSC 2019 (17763), i5-8265U, 8 ГБ, Flutter 3.50.2 / Dart 3.14.2: flutter_version, flutter_create, sources_untouched, pub_get, analyze (0 помилок, 5 info), test (24/24), license_audit (25 пакетів, 0 відмов), build_windows, run_windows — **усі PASS**. Платформні папки й `pubspec.lock` закомічено (a3b2b04).
@@ -31,13 +31,15 @@
 ## Наступні кроки
 1. `git pull` + `tools\bootstrap.ps1` — перевірити нову іконку і заголовок вікна.
 2. **M1a** (Windows) за ADR-0003/0004:
-   1. `packages/project_core`: раціональний час, схема v1 + міграції, атомарне збереження з `.bak`, санітизація імен, імпорт із SHA-256 — **код і ~45 тестів написано, UNVERIFIED** (перевірка: `bootstrap.ps1`, кроки core_*); алгоритми SHA-256 і часу звірено на Linux (Python-порт, 204 довжини / 5 частот × 5000 кадрів);
-   2. Windows: `native/windows/media` — DLL з C API (Source Reader → float PCM; Sink Writer H.264/AAC, власне RGBA→NV12 BT.709) + тестова програма + `tools\native_selftest.ps1` — **UNVERIFIED** (C++ не компілювався; перевірка — на ноутбуці);
+   1. `packages/project_core` — **VERIFIED-TARGET**: analyze без зауважень, 39/39 тестів;
+   2. Windows: `native/windows/media` — DLL з C API (Source Reader → float PCM; Sink Writer H.264/AAC, власне RGBA→NV12 BT.709) + тестова програма + `tools\native_selftest.ps1` — **VERIFIED-TARGET** (усі перевірки PASS; кодування 1080p 1,26–1,37× реального часу); виправлення B-кадрів і точної перемотки чекають повторного прогону;
    4. UI M1a: імпорт → trim → заголовок → прев'ю з аудіо → експорт із прогресом/скасуванням;
    5. gate M1: `probe` і `sync` PASS для 15/30/60 с, 720/1080, mono/stereo, 44.1/48 kHz на Windows.
 4. Після M1 — етап Android та iOS на реальних пристроях (ADR-0008).
 
 ## Відомі дефекти / ризики
+- Затримка декодерів Windows: AAC +21 мс, MP3 ~+51 мс відносно оригіналу. Усередині застосунку узгоджено (один декодер для всього); компенсація за метаданими (iTunSMPB/LAME) — пізніше.
+- Обрізані WAV декодуються частково без помилки — застосунок має відхиляти аудіо коротше 1 с (реалізувати в UI M1a).
 - Flutter 3.47+ позначив `package:flutter/material.dart` як deprecated на користь пакета `material_ui`: міграцію робимо в M1 після ліцензійного аудиту пакета.
 - Іконки Android/iOS ще стандартні Flutter — замінити на Android/iOS-етапі.
 - Dart- і PowerShell-код ще не компілювався: можливі дрібні помилки на першому запуску.

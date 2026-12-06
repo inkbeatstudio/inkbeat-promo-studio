@@ -289,6 +289,8 @@ def probe_file(path: str, exp: dict, ffmpeg: str, ffprobe: str) -> dict:
     max_dev = max((abs(d - frame_s) for d in deltas), default=0.0)
     check("constant_frame_rate", max_dev < frame_s * 0.05, f"max interval deviation {max_dev * 1000:.3f} ms")
     check("first_frame_keyframe", bool(pk) and "K" in pk[0].get("flags", ""), pk[0].get("flags") if pk else None)
+    v_start0 = float(v.get("start_time") or 0.0)
+    check("video_starts_at_zero", abs(v_start0) < frame_s / 2, f"video start_time {v_start0:.4f}s", severity="warning")
 
     n_frames = len(pk)
     v_dur = n_frames * frame_s

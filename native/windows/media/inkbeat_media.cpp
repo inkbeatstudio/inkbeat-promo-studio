@@ -94,6 +94,8 @@ struct AudioDecoder {
   std::vector<float> pending;
   size_t pending_pos = 0;
   int64_t expected_frames = 0;
+  int64_t skip_frames = 0;
+  bool compressed = true;
   bool eof = false;
 };
 
@@ -146,7 +148,13 @@ HRESULT FillPending(AudioDecoder* d) {
       d->pending.insert(d->pending.end(), src, src + count);
     }
     buffer->Unlock();
-    d->expected_frames += static_cast<int64_t>(d->pending.size() / static_cast<size_t>(d->channels));
+    const int64_t added = static_cast<int64_t>(d->pending.size() / static_cast<size_t>(d->channels));
+    d->expected_frames += added;
+    if (d->skip_frames > 0) {
+      const int64_t drop = d->skip_frames < added ? d->skip_frames : added;
+      d->pending.erase(d->pending.begin(), d->pending.begin() + static_cast<ptrdiff_t>(drop * d->channels));
+      d->skip_frames -= drop;
+    }
   }
   return S_OK;
 }
@@ -237,6 +245,11 @@ HRESULT ConfigureEncoder(Encoder* e, const std::wstring& path, int32_t fps_num, 
     v.vt = VT_UI4;
     v.ulVal = static_cast<ULONG>((fps_num + fps_den - 1) / fps_den);
     codec->SetValue(&CODECAPI_AVEncMPVGOPSize, &v);
+    VARIANT b;
+    VariantInit(&b);
+    b.vt = VT_UI4;
+    b.ulVal = 0;
+    codec->SetValue(&CODECAPI_AVEncMPVDefaultBPictureCount, &b);
   }
 
   if (e->has_audio) {
@@ -324,6 +337,12 @@ IB_API void* ib_audio_open(const char* path_utf8, ib_audio_info* info) {
   d->reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
   hr = d->reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), TRUE);
   if (FAILED(hr)) return fail("file has no audio stream", hr);
+  ComPtr<IMFMediaType> native_type;
+  if (SUCCEEDED(d->reader->GetNativeMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), 0, &native_type))) {
+    GUID subtype = GUID_NULL;
+    native_type->GetGUID(MF_MT_SUBTYPE, &subtype);
+    d->compressed = !(subtype == MFAudioFormat_PCM || subtype == MFAudioFormat_Float);
+  }
   ComPtr<IMFMediaType> partial;
   MFCreateMediaType(&partial);
   partial->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
@@ -352,6 +371,7 @@ IB_API void* ib_audio_open(const char* path_utf8, ib_audio_info* info) {
     info->sample_rate = d->sample_rate;
     info->channels = d->channels;
     info->duration_us = duration_us;
+    info->compressed = d->compressed ? 1 : 0;
   }
   return d;
 }
@@ -379,15 +399,23 @@ IB_API int32_t ib_audio_seek(void* handle, int64_t position_us) {
   auto* d = static_cast<AudioDecoder*>(handle);
   if (d == nullptr || position_us < 0) { SetErrorText("invalid arguments"); return -1; }
   EnsureCom();
+  const int64_t target_frames = FramesFor100ns(position_us * 10, d->sample_rate);
+  const int64_t seek_us = d->compressed ? 0 : position_us;
   PROPVARIANT var;
-  InitPropVariantFromInt64(position_us * 10, &var);
+  InitPropVariantFromInt64(seek_us * 10, &var);
   HRESULT hr = d->reader->SetCurrentPosition(GUID_NULL, var);
   PropVariantClear(&var);
   if (FAILED(hr)) { SetError("seek failed", hr); return -1; }
   d->pending.clear();
   d->pending_pos = 0;
   d->eof = false;
-  d->expected_frames = FramesFor100ns(position_us * 10, d->sample_rate);
+  if (d->compressed) {
+    d->expected_frames = 0;
+    d->skip_frames = target_frames;
+  } else {
+    d->expected_frames = target_frames;
+    d->skip_frames = 0;
+  }
   return 0;
 }
 

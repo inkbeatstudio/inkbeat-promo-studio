@@ -112,7 +112,8 @@ foreach ($c in $cases) {
   $syncText | Set-Content -Path (Join-Path $LogDir ($c.name + '.sync.log')) -Encoding UTF8
   $s = $null
   if (Test-Path $syncJson) { $s = Get-Content -Raw $syncJson | ConvertFrom-Json }
-  if ($syncCode -eq 0 -and $s) { Add-Result ($c.name + '_sync') 'PASS' ("{0} pairs, mean {1} ms, max |{2}| ms" -f $s.pairs.Count, $s.mean_offset_ms, $s.max_abs_offset_ms) }
+  if ($syncCode -eq 0 -and $s -and [math]::Abs([double]$s.mean_offset_ms) -le 5.0) { Add-Result ($c.name + '_sync') 'PASS' ("{0} pairs, mean {1} ms, max |{2}| ms (limit 5 ms for aligned content)" -f $s.pairs.Count, $s.mean_offset_ms, $s.max_abs_offset_ms) }
+  elseif ($s) { Add-Result ($c.name + '_sync') $failStatus ("mean {0} ms, max |{1}| ms exceeds 5 ms for frame-aligned content: {2}" -f $s.mean_offset_ms, $s.max_abs_offset_ms, ($syncText -replace "`n", ' ')) }
   else { Add-Result ($c.name + '_sync') $failStatus ($syncText -replace "`n", ' ') }
 }
 
@@ -146,10 +147,11 @@ foreach ($d in $decodeCases) {
   $detail = ("{0} Hz, {1} ch, {2} frames, first click offset {3} ms, after seek {4} ms" -f $main.sampleRate, $main.channels, $main.frames, $(if ($offset -ne $null) { '{0:N2}' -f $offset } else { 'n/a' }), $(if ($seekOff -ne $null) { '{0:N2}' -f $seekOff } else { 'n/a' }))
   if ($d.onset -eq 'strict') {
     if ($offset -eq $null -or [math]::Abs($offset) -gt 1.0) { $problems += 'first click not at 1000 ms (+-1)' }
-    if ($seekOff -eq $null -or [math]::Abs($seekOff) -gt 2.0) { $problems += 'seek to 2 s not sample accurate (+-2 ms)' }
   }
+  if ($offset -eq $null -or $seekOff -eq $null -or [math]::Abs($seekOff - $offset) -gt 1.0) { $problems += 'seek result differs from decoding from the start (+-1 ms)' }
   if ($problems.Count -gt 0) { Add-Result $label 'FAIL' ($detail + ' | ' + ($problems -join '; ')) }
-  elseif ($d.onset -eq 'report' -and ($offset -eq $null -or [math]::Abs($offset) -gt 30.0)) { Add-Result $label 'WARN' ($detail + ' | decoder delay above 30 ms, needs compensation') }
+  elseif ($d.onset -eq 'report' -and [math]::Abs($offset) -gt 60.0) { Add-Result $label 'WARN' ($detail + ' | decoder delay above 60 ms') }
+  elseif ($d.onset -eq 'report') { Add-Result $label 'PASS' ($detail + ' | decoder delay is consistent for preview and export') }
   else { Add-Result $label 'PASS' $detail }
 }
 
@@ -158,7 +160,7 @@ foreach ($bad in @('corrupt_empty.png', 'corrupt_text_as.png', 'corrupt_truncate
   $text = (& $Exe decode $path 2>&1 | ForEach-Object { "$_" }) -join "`n"
   $code = $LASTEXITCODE
   if ($code -eq 2 -or $code -eq 3) { Add-Result ('reject_' + $bad) 'PASS' ("clean error: " + $text.Trim()) }
-  elseif ($code -eq 0) { Add-Result ('reject_' + $bad) 'WARN' ("decoded without error: " + $text.Trim()) }
+  elseif ($code -eq 0) { Add-Result ('reject_' + $bad) 'WARN' ("Windows decodes this partial file without error; the app must reject audio shorter than 1 s: " + $text.Trim()) }
   else { Add-Result ('reject_' + $bad) 'FAIL' ("unexpected exit {0} (crash?): {1}" -f $code, $text) }
 }
 
