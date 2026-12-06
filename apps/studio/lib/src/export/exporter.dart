@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:project_core/project_core.dart';
 
 import '../media/audio_pipeline.dart';
+import '../media/music_analysis.dart';
 import '../media/native_media.dart';
 import '../render/scene_renderer.dart';
 
@@ -210,6 +211,8 @@ class Exporter {
 
     final tempPath = _temporaryPathFor(outputPath);
     final images = await loadSceneImages(project, store, maxWidth: preset.width, maxHeight: preset.height);
+    final features = await loadFeaturesForExport(store, project);
+    final sceneAudio = features == null ? null : SceneAudio(features);
     final port = ReceivePort();
     final errors = ReceivePort();
     final inbox = _Inbox(port);
@@ -254,7 +257,7 @@ class Exporter {
 
       Uint8List? staticFrame;
       if (isStaticScene(project)) {
-        staticFrame = await renderFrameRgba(project, 0, images, preset.width, preset.height);
+        staticFrame = await renderFrameRgba(project, 0, images, preset.width, preset.height, audio: sceneAudio);
       }
       var inFlight = 0;
       var done = 0;
@@ -270,7 +273,7 @@ class Exporter {
 
       for (var n = 0; n < frames; n++) {
         if (cancel?.isCancelled ?? false) throw ExportCancelled();
-        final rgba = staticFrame ?? await renderFrameRgba(project, n, images, preset.width, preset.height);
+        final rgba = staticFrame ?? await renderFrameRgba(project, n, images, preset.width, preset.height, audio: sceneAudio);
         toWorker.send(<String, Object?>{
           'type': 'frame',
           'index': n,

@@ -115,6 +115,22 @@ class LayerPanel extends StatelessWidget {
             selected: <ImageFit>{l.fit},
             onSelectionChanged: (v) => model.setSelectedFit(v.first),
           ),
+          const SizedBox(height: Space.s),
+          SegmentedButton<ImageMask>(
+            key: const Key('imageMask'),
+            showSelectedIcon: false,
+            segments: <ButtonSegment<ImageMask>>[
+              ButtonSegment<ImageMask>(value: ImageMask.none, label: Text(s.maskNone)),
+              ButtonSegment<ImageMask>(value: ImageMask.circle, label: Text(s.maskCircle)),
+              ButtonSegment<ImageMask>(value: ImageMask.rounded, label: Text(s.maskRounded)),
+            ],
+            selected: <ImageMask>{l.mask},
+            onSelectionChanged: (v) => model.setSelectedMask(v.first),
+          ),
+        ],
+        if (l is VisualizerLayer) ...<Widget>[
+          const SizedBox(height: Space.m),
+          _VisualizerEditor(model: model, layer: l),
         ],
         if (tr != null) ...<Widget>[
           const SizedBox(height: Space.l),
@@ -387,6 +403,119 @@ class _ShapeEditor extends StatelessWidget {
         ),
         if (layer.color2 != null)
           ColorRow(label: s.gradientEnd, color: layer.color2!, onChanged: (v) => upd((x) => x.copyWith(color2: v))),
+      ],
+    );
+  }
+}
+
+class _VisualizerEditor extends StatelessWidget {
+  const _VisualizerEditor({required this.model, required this.layer});
+
+  final EditorModel model;
+  final VisualizerLayer layer;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    void upd(VisualizerLayer Function(VisualizerLayer v) f, [String? group]) => model.updateSelectedVisualizer(f, group: group);
+    final usesBands = layer.style == VisualizerStyle.bars || layer.style == VisualizerStyle.mirror || layer.style == VisualizerStyle.circle;
+    final usesAudio = layer.style != VisualizerStyle.progress;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (model.features == null && usesAudio)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s),
+            child: Text(s.visualizerNeedsAudio, style: TextStyle(color: c.muted)),
+          ),
+        DropdownButtonFormField<VisualizerStyle>(
+          key: Key('vizStyle-${layer.id}-${layer.style.name}'),
+          initialValue: layer.style,
+          decoration: InputDecoration(labelText: s.visualizerStyle),
+          items: <DropdownMenuItem<VisualizerStyle>>[
+            for (final v in VisualizerStyle.values) DropdownMenuItem<VisualizerStyle>(value: v, child: Text(s.vizStyleName(v.name))),
+          ],
+          onChanged: (v) {
+            if (v != null) upd((x) => x.copyWith(style: v));
+          },
+        ),
+        if (usesBands)
+          _SliderRow(
+            label: s.vizBands,
+            value: layer.bands.toDouble(),
+            min: VisualizerLayer.minBands.toDouble(),
+            max: VisualizerLayer.maxBands.toDouble(),
+            format: (v) => '${v.round()}',
+            onChanged: (v) => upd((x) => x.copyWith(bands: v.round()), 'bands'),
+            onEnd: model.endGroup,
+          ),
+        _SliderRow(
+          label: s.shapeWidth,
+          value: layer.width,
+          min: 0.05,
+          max: 1.5,
+          format: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => upd((x) => x.copyWith(width: v), 'vw'),
+          onEnd: model.endGroup,
+        ),
+        _SliderRow(
+          label: s.shapeHeight,
+          value: layer.height,
+          min: 0.003,
+          max: 1.2,
+          format: (v) => '${(v * 100).toStringAsFixed(1)}%',
+          onChanged: (v) => upd((x) => x.copyWith(height: v), 'vh'),
+          onEnd: model.endGroup,
+        ),
+        if (usesAudio) ...<Widget>[
+          _SliderRow(
+            label: s.vizSensitivity,
+            value: layer.sensitivity,
+            min: 0.2,
+            max: 3,
+            format: (v) => '×${v.toStringAsFixed(1)}',
+            onChanged: (v) => upd((x) => x.copyWith(sensitivity: v), 'sens'),
+            onEnd: model.endGroup,
+          ),
+          _SliderRow(
+            label: s.vizAttack,
+            value: layer.attackMs,
+            min: 0,
+            max: 300,
+            format: (v) => '${v.round()} ms',
+            onChanged: (v) => upd((x) => x.copyWith(attackMs: v), 'att'),
+            onEnd: model.endGroup,
+          ),
+          _SliderRow(
+            label: s.vizRelease,
+            value: layer.releaseMs,
+            min: 20,
+            max: 1500,
+            format: (v) => '${v.round()} ms',
+            onChanged: (v) => upd((x) => x.copyWith(releaseMs: v), 'rel'),
+            onEnd: model.endGroup,
+          ),
+        ],
+        if (layer.style != VisualizerStyle.pulse && layer.style != VisualizerStyle.progress)
+          _SliderRow(
+            label: s.vizThickness,
+            value: layer.thickness,
+            min: 0.05,
+            max: 1,
+            format: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => upd((x) => x.copyWith(thickness: v), 'thick'),
+            onEnd: model.endGroup,
+          ),
+        ColorRow(label: s.fillColor, color: layer.color, onChanged: (v) => upd((x) => x.copyWith(color: v))),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.secondColor),
+          value: layer.color2 != null,
+          onChanged: (v) => upd((x) => v ? x.copyWith(color2: 0xFF9AB8FF) : x.copyWith(clearColor2: true)),
+        ),
+        if (layer.color2 != null)
+          ColorRow(label: s.secondColor, color: layer.color2!, onChanged: (v) => upd((x) => x.copyWith(color2: v))),
       ],
     );
   }

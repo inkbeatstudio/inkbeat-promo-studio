@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:project_core/project_core.dart';
 
+import '../media/music_analysis.dart';
 import '../media/waveform.dart';
 
 typedef AudioAnalyzer = Future<WaveformData> Function(String path);
@@ -27,6 +28,7 @@ class ImportOutcome {
 const String coverLayerId = 'cover';
 const String titleLayerId = 'title';
 const int maxLayers = 60;
+const String tempoExtraKey = 'tempo';
 const List<int> fragmentPresetsSeconds = <int>[15, 30, 60];
 const int startStepUs = 10000;
 
@@ -47,6 +49,8 @@ class EditorModel extends ChangeNotifier {
 
   Project _project;
   final History<Project> _history;
+  String _hooksKey = '';
+  List<HookCandidate> _hooks = const <HookCandidate>[];
   String? _selectedId;
   int _playheadUs = 0;
   WaveformData? _waveform;
@@ -70,6 +74,55 @@ class EditorModel extends ChangeNotifier {
   }
 
   String get artistText => _project.artist;
+  AudioFeatures? get features => _waveform?.features;
+
+  TempoEstimate? get tempo => TempoEstimate.fromJson(_project.extra[tempoExtraKey]) ?? _waveform?.tempo;
+
+  bool get tempoIsManual => TempoEstimate.fromJson(_project.extra[tempoExtraKey]) != null;
+
+  List<int> get beatTimesInFragment {
+    final t = tempo;
+    if (t == null) return const <int>[];
+    return <int>[for (final b in t.beatsBetween(startUs, startUs + fragmentUs)) b - startUs];
+  }
+
+  List<HookCandidate> get hooks {
+    final f = features;
+    if (f == null) return const <HookCandidate>[];
+    final key = '${f.frames}|$fragmentUs|${tempo?.bpm}|${tempo?.offsetUs}';
+    if (key != _hooksKey) {
+      _hooksKey = key;
+      _hooks = findHooks(f, fragmentUs, tempo: tempo);
+    }
+    return _hooks;
+  }
+
+  void setTempo(TempoEstimate t) {
+    final bpm = t.bpm.clamp(40.0, 240.0);
+    _apply(_project.withExtra(tempoExtraKey, t.copyWith(bpm: double.parse(bpm.toStringAsFixed(2)), manual: true).toJson()), group: 'tempo');
+  }
+
+  void scaleTempo(double factor) {
+    final t = tempo;
+    if (t != null) setTempo(t.copyWith(bpm: t.bpm * factor));
+  }
+
+  void nudgeBeatOffset(int deltaUs) {
+    final t = tempo;
+    if (t == null) return;
+    final period = t.periodUs;
+    var off = (t.offsetUs + deltaUs) % period;
+    if (off < 0) off += period;
+    setTempo(t.copyWith(offsetUs: off));
+  }
+
+  void resetTempo() {
+    if (!tempoIsManual) return;
+    _apply(_project.withExtra(tempoExtraKey, null));
+  }
+
+  void useHook(HookCandidate h) => setStartUs(h.startUs);
+
   String? get templateId {
     final v = _project.extra[templateExtraKey];
     return v is String ? v : null;
@@ -125,6 +178,7 @@ class EditorModel extends ChangeNotifier {
         _audioProblem = ImportProblem.missing;
       } else {
         _waveform = await analyzer(path);
+        _cacheFeatures();
       }
     } on AudioTooShort {
       _audioProblem = ImportProblem.tooShort;
@@ -157,7 +211,8 @@ class EditorModel extends ChangeNotifier {
       }
       _waveform = data;
       _audioProblem = null;
-      _apply(_dropUnreferenced(p));
+      _apply(_dropUnreferenced(p).withExtra(tempoExtraKey, null));
+      _cacheFeatures();
       return const ImportOutcome.ok();
     } finally {
       _importing = false;
@@ -224,6 +279,39 @@ class EditorModel extends ChangeNotifier {
     final l = coverLayer;
     if (l == null || l.fit == fit) return;
     _apply(replaceLayer(_project, l.copyWith(fit: fit)));
+  }
+
+  void _cacheFeatures() {
+    final f = _waveform?.features;
+    final a = audioAsset;
+    if (f == null || a == null) return;
+    unawaited(writeFeatureCache(store, _project, a, f).catchError((Object _) {}));
+  }
+
+  String addVisualizerLayer() {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, 'visualizer');
+    final layer = VisualizerLayer(
+      id: id,
+      startUs: 0,
+      endUs: _project.durationUs,
+      z: nextZ(_project),
+      transform: const Transform2D(y: AnimatedValue(0.62)),
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  void updateSelectedVisualizer(VisualizerLayer Function(VisualizerLayer v) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is VisualizerLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+  }
+
+  void setSelectedMask(ImageMask mask) {
+    final l = selectedLayer;
+    if (l is ImageLayer && l.mask != mask) edit((p) => replaceLayer(p, l.copyWith(mask: mask)));
   }
 
   void select(String? id) {

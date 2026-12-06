@@ -64,8 +64,8 @@
     "name": "Шаблони",
     "requirements": "Minimal, vinyl, player, cover, waveform, spectrum, teaser, retro, cinematic, split",
     "acceptance": "Кожен шаблон реально рендериться, редагується, має ліцензію",
-    "status": "in progress (Windows): 10 шаблонів, UNVERIFIED",
-    "evidence": "Мінімал, Наближення, Кіно, Постер, Навпіл, Ретро, Тизер, Полароїд, Великий шрифт, Нижня плашка — з живими мініатюрами; vinyl/player/waveform/spectrum — після візуалізаторів (W4). Тест: templates_test (усі шаблони валідні для 1/4/15/60 с, з обкладинкою і без)."
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "14 шаблонів: Мінімал, Наближення, Кіно, Постер, Навпіл, Ретро, Тизер, Полароїд, Великий шрифт, Нижня плашка, Вініл, Плеєр, Хвиля, Спектр."
   },
   {
     "id": "F07",
@@ -73,7 +73,8 @@
     "name": "DSP",
     "requirements": "FFT, RMS, peak, onset, beat grid, BPM, confidence, ручне виправлення",
     "acceptance": "Синтетичний click track 90/120/140/170 BPM; half/double tempo correction",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "2026-12-06: власні FFT (radix-2), 32 логарифмічні смуги 30 Гц–16 кГц, RMS, onset (spectral flux), темп автокореляцією з гребінчастим фільтром і пріоритетом 120 BPM, упевненість, фаза біта; ручне виправлення ×½/×2/±0,5 BPM/±10 мс. Тести dsp_test (90/120/128/150 BPM)."
   },
   {
     "id": "F08",
@@ -81,7 +82,8 @@
     "name": "Hook finder",
     "requirements": "Енергія, повтори, вокальні акценти, ранжування 10/15/30/60 сек",
     "acceptance": "Показує причини та невпевненість; не гарантує популярність",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "Пошук фрагмента за енергією, повторами (матриця самоподібності посекундних спектрів) і щільністю ритму, прив'язка до тактів, топ-3 без перекриття для поточної довжини (15/30/60 с)."
   },
   {
     "id": "F09",
@@ -89,7 +91,8 @@
     "name": "Visualizer",
     "requirements": "Bars, circle, wave, particles, bass pulse, smoothing attack/release",
     "acceptance": "Однакові дані аналізу в preview/export, тиша не створює фальшивих ударів",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "Шар-візуалізатор: стовпчики, дзеркальні, коло, хвиля гучності, пульс басу, прогрес треку; кількість смуг, чутливість, наростання/згасання (attack/release), товщина, кольори й градієнт; у прев'ю, мініатюрах і експорті (кеш ознак у папці проєкту)."
   },
   {
     "id": "F10",

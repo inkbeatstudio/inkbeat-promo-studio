@@ -29,6 +29,7 @@ Transform2D? transformOf(Layer l) => switch (l) {
       final ImageLayer i => i.transform,
       final TextLayer t => t.transform,
       final ShapeLayer sh => sh.transform,
+      final VisualizerLayer v => v.transform,
       UnknownLayer() => null,
     };
 
@@ -36,6 +37,7 @@ Layer copyLayer(Layer l, {String? id, int? startUs, int? endUs, int? z, Transfor
       final ImageLayer i => i.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final TextLayer t => t.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final ShapeLayer sh => sh.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
+      final VisualizerLayer v => v.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final UnknownLayer u => u.copyWith(id: id, startUs: startUs, endUs: endUs, z: z),
     };
 

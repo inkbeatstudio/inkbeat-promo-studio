@@ -350,6 +350,176 @@ final List<ProjectTemplate> projectTemplates = <ProjectTemplate>[
       ),
     ]);
   }, needsCover: true),
+  ProjectTemplate('vinyl', (i) {
+    final d = i.durationUs;
+    final turns = 200.0 * d / microsPerSecond;
+    final spin = AnimatedValue(0, <Keyframe>[const Keyframe(0, 0, easing: Easing.linear), Keyframe(d, turns.clamp(0.0, 36000.0))]);
+    const cy = 0.4;
+    return _compact(<Layer?>[
+      _background(d, 0xFF1B1D22, 0xFF08090B),
+      VisualizerLayer(
+        id: 'ring',
+        startUs: 0,
+        endUs: d,
+        z: 4,
+        style: VisualizerStyle.circle,
+        bands: 64,
+        width: 0.98,
+        height: 0.98 * 1080 / 1920,
+        color: 0xFF9AB8FF,
+        thickness: 0.5,
+        transform: const Transform2D(y: AnimatedValue(cy)),
+      ),
+      ShapeLayer(
+        id: 'disc',
+        startUs: 0,
+        endUs: d,
+        z: 5,
+        kind: ShapeKind.ellipse,
+        width: 0.74,
+        height: 0.74 * 1080 / 1920,
+        color: 0xFF0B0B0D,
+        color2: 0xFF1D1F24,
+        transform: const Transform2D(y: AnimatedValue(cy)),
+      ),
+      if (i.coverAssetId != null)
+        ImageLayer(
+          id: 'cover',
+          startUs: 0,
+          endUs: d,
+          z: 10,
+          assetId: i.coverAssetId!,
+          mask: ImageMask.circle,
+          transform: Transform2D(y: const AnimatedValue(cy), scale: const AnimatedValue(0.34), rotation: spin),
+        ),
+      ShapeLayer(
+        id: 'spindle',
+        startUs: 0,
+        endUs: d,
+        z: 12,
+        kind: ShapeKind.ellipse,
+        width: 0.025,
+        height: 0.025 * 1080 / 1920,
+        color: 0xFFE9E3D6,
+        transform: const Transform2D(y: AnimatedValue(cy)),
+      ),
+      _title(
+        i,
+        const TextAppearance(font: 'Montserrat', weight: 700, size: 0.042, box: null),
+        Transform2D(y: const AnimatedValue(0.76), opacity: _fadeIn(d, delay: 300 * _ms)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(size: 0.025, weight: 400, color: 0xFFA7AFBD, box: null, letterSpacing: 0.1, uppercase: true),
+        Transform2D(y: const AnimatedValue(0.81), opacity: _fadeIn(d, delay: 600 * _ms)),
+      ),
+    ]);
+  }),
+  ProjectTemplate('player', (i) {
+    final d = i.durationUs;
+    return _compact(<Layer?>[
+      _background(d, 0xFF2B2F36, 0xFF0E1014),
+      _cover(i,
+          fit: ImageFit.contain,
+          transform: Transform2D(y: const AnimatedValue(0.35), scale: _ramp(0.6, 0.64, 0, d, easing: Easing.linear))),
+      _title(
+        i,
+        const TextAppearance(weight: 700, size: 0.036, box: null, align: TextAlignment.left, maxWidth: 0.8),
+        const Transform2D(x: AnimatedValue(0.5), y: AnimatedValue(0.665)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(weight: 400, size: 0.024, color: 0xFFA7AFBD, box: null, align: TextAlignment.left, maxWidth: 0.8),
+        const Transform2D(y: AnimatedValue(0.7)),
+      ),
+      VisualizerLayer(
+        id: 'progress',
+        startUs: 0,
+        endUs: d,
+        z: 30,
+        style: VisualizerStyle.progress,
+        width: 0.8,
+        height: 0.006,
+        color: 0xFFF2F4F7,
+        transform: const Transform2D(y: AnimatedValue(0.745)),
+      ),
+      VisualizerLayer(
+        id: 'bars',
+        startUs: 0,
+        endUs: d,
+        z: 30,
+        style: VisualizerStyle.bars,
+        bands: 28,
+        width: 0.8,
+        height: 0.08,
+        color: 0xFF9AB8FF,
+        transform: const Transform2D(y: AnimatedValue(0.83)),
+      ),
+    ]);
+  }),
+  ProjectTemplate('waveform', (i) {
+    final d = i.durationUs;
+    return _compact(<Layer?>[
+      _background(d, 0xFF0A0B0E),
+      _cover(i, transform: Transform2D(scale: _ramp(1.06, 1, 0, d, easing: Easing.linear), opacity: const AnimatedValue(0.4))),
+      VisualizerLayer(
+        id: 'wave',
+        startUs: 0,
+        endUs: d,
+        z: 20,
+        style: VisualizerStyle.wave,
+        width: 1,
+        height: 0.22,
+        color: 0xFFF2F4F7,
+        color2: 0xFF9AB8FF,
+        thickness: 0.5,
+        transform: const Transform2D(y: AnimatedValue(0.5)),
+      ),
+      _title(
+        i,
+        const TextAppearance(font: 'Oswald', weight: 700, size: 0.05, uppercase: true, box: null, letterSpacing: 0.04),
+        Transform2D(y: const AnimatedValue(0.76), opacity: _fadeIn(d, delay: 300 * _ms)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(font: 'Oswald', weight: 400, size: 0.026, color: 0xFFD8DCE3, box: null, uppercase: true, letterSpacing: 0.12),
+        Transform2D(y: const AnimatedValue(0.815), opacity: _fadeIn(d, delay: 600 * _ms)),
+      ),
+    ]);
+  }),
+  ProjectTemplate('spectrum', (i) {
+    final d = i.durationUs;
+    return _compact(<Layer?>[
+      _background(d, 0xFF14161B, 0xFF2A1B3D),
+      _cover(i,
+          fit: ImageFit.contain,
+          transform: Transform2D(y: const AnimatedValue(0.34), scale: const AnimatedValue(0.58), opacity: _fadeIn(d))),
+      VisualizerLayer(
+        id: 'spectrum',
+        startUs: 0,
+        endUs: d,
+        z: 20,
+        style: VisualizerStyle.mirror,
+        bands: 48,
+        width: 0.9,
+        height: 0.16,
+        color: 0xFFFFD166,
+        color2: 0xFFB5543A,
+        thickness: 0.65,
+        transform: const Transform2D(y: AnimatedValue(0.68)),
+      ),
+      _title(
+        i,
+        const TextAppearance(font: 'Rubik', weight: 900, size: 0.044, uppercase: true, box: null),
+        Transform2D(y: const AnimatedValue(0.82), opacity: _fadeIn(d, delay: 200 * _ms)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(size: 0.025, weight: 400, color: 0xFFD8DCE3, box: null, letterSpacing: 0.1),
+        Transform2D(y: const AnimatedValue(0.865), opacity: _fadeIn(d, delay: 500 * _ms)),
+      ),
+    ]);
+  }),
 ];
 
 ProjectTemplate? templateById(String id) {

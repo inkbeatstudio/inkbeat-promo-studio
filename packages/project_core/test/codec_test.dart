@@ -73,12 +73,12 @@ void main() {
   test('unknown layers and top-level fields are preserved', () {
     final m = baseJson();
     (m['layers']! as List<Object?>).add(<String, Object?>{
-      'id': 'viz', 'type': 'visualizer', 'startUs': 0, 'endUs': 1000, 'z': 5, 'style': 'bars',
+      'id': 'viz', 'type': 'hologram', 'startUs': 0, 'endUs': 1000, 'z': 5, 'style': 'bars',
     });
     m['futureField'] = <String, Object?>{'k': 1};
     final p = decodeMap(m);
     final viz = p.layers.whereType<UnknownLayer>().single;
-    expect(viz.type, 'visualizer');
+    expect(viz.type, 'hologram');
     final out = projectToJson(p);
     expect(out['futureField'], <String, Object?>{'k': 1});
     final layers = (out['layers']! as List<Object?>).cast<Map<String, Object?>>();

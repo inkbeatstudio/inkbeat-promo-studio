@@ -43,6 +43,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   final FocusNode _keys = FocusNode(debugLabel: 'editorKeys');
   late final Ticker _ticker;
   SceneImages _images = SceneImages(<String, ui.Image>{});
+  SceneAudio? _sceneAudio;
   String? _imagesKey;
   ExportPreset _preset = ExportPreset.vertical1080;
   bool _playing = false;
@@ -84,6 +85,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   void _syncFields() {
     if (!_titleFocus.hasFocus && _title.text != model.titleText) _title.text = model.titleText;
     if (!_artistFocus.hasFocus && _artist.text != model.artistText) _artist.text = model.artistText;
+  }
+
+  SceneAudio? get _audio {
+    final f = model.features;
+    if (f == null) return null;
+    if (_sceneAudio?.features != f) _sceneAudio = SceneAudio(f);
+    return _sceneAudio;
   }
 
   void _onModel() {
@@ -352,6 +360,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final preview = _Preview(
       project: model.project,
       images: _images,
+      audio: _audio,
       playheadUs: model.playheadUs,
       selectedId: model.selectedId,
       onSelect: (id) {
@@ -490,6 +499,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     label: Text(s.addShape),
                   ),
                   OutlinedButton.icon(
+                    key: const Key('addVisualizerLayer'),
+                    onPressed: atLimit ? null : model.addVisualizerLayer,
+                    icon: const Icon(Icons.graphic_eq),
+                    label: Text(s.addVisualizer),
+                  ),
+                  OutlinedButton.icon(
                     key: const Key('addImageLayer'),
                     onPressed: atLimit || model.importing ? null : _addImageLayer,
                     icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -536,6 +551,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 onTrimStart: model.trimLayerStartTo,
                 onTrimEnd: model.trimLayerEndTo,
                 onDragEnd: model.endGroup,
+                extraSnapTargets: model.beatTimesInFragment,
               ),
               const SizedBox(height: Space.xs),
               Text(s.timelineHint, style: TextStyle(color: c.muted, fontSize: 12)),
@@ -557,6 +573,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         TemplateGallery(
           project: model.project,
           images: _images,
+          audio: _audio,
           selectedId: model.templateId,
           label: s.teaserLabel,
           onApply: (id) => model.applyTemplateById(id, label: s.teaserLabel),
@@ -724,9 +741,65 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           s.range(formatTimecode(model.startUs), formatTimecode(model.startUs + model.fragmentUs)),
           style: TextStyle(color: c.muted),
         ),
+        ..._musicSection(context),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+
+  List<Widget> _musicSection(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final tempo = model.tempo;
+    final hooks = model.hooks;
+    if (model.features == null) return const <Widget>[];
+    return <Widget>[
+      const SizedBox(height: Space.l),
+      Text(s.tempo, style: t.labelLarge),
+      const SizedBox(height: Space.xs),
+      if (tempo == null)
+        Text(s.tempoUnknown, style: TextStyle(color: c.muted))
+      else ...<Widget>[
+        Text(
+          model.tempoIsManual ? s.tempoManual(tempo.bpm.toStringAsFixed(1)) : s.tempoAuto(tempo.bpm.toStringAsFixed(1), (tempo.confidence * 100).round()),
+          key: const Key('tempoLabel'),
+        ),
+        Wrap(
+          spacing: Space.xs,
+          runSpacing: Space.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            TextButton(key: const Key('tempoHalf'), onPressed: () => model.scaleTempo(0.5), child: const Text('×½')),
+            TextButton(key: const Key('tempoDouble'), onPressed: () => model.scaleTempo(2), child: const Text('×2')),
+            IconButton(tooltip: s.tempoSlower, onPressed: () => model.setTempo(tempo.copyWith(bpm: tempo.bpm - 0.5)), icon: const Icon(Icons.remove)),
+            IconButton(tooltip: s.tempoFaster, onPressed: () => model.setTempo(tempo.copyWith(bpm: tempo.bpm + 0.5)), icon: const Icon(Icons.add)),
+            IconButton(tooltip: s.beatEarlier, onPressed: () => model.nudgeBeatOffset(-10000), icon: const Icon(Icons.keyboard_double_arrow_left)),
+            IconButton(tooltip: s.beatLater, onPressed: () => model.nudgeBeatOffset(10000), icon: const Icon(Icons.keyboard_double_arrow_right)),
+            if (model.tempoIsManual) TextButton(onPressed: model.resetTempo, child: Text(s.tempoReset)),
+          ],
+        ),
+        Text(s.tempoHint, style: TextStyle(color: c.muted, fontSize: 12)),
+      ],
+      const SizedBox(height: Space.l),
+      Text(s.bestFragments, style: t.labelLarge),
+      const SizedBox(height: Space.xs),
+      Text(s.bestFragmentsHint, style: TextStyle(color: c.muted, fontSize: 12)),
+      const SizedBox(height: Space.s),
+      Wrap(
+        spacing: Space.s,
+        runSpacing: Space.s,
+        children: <Widget>[
+          for (var i = 0; i < hooks.length; i++)
+            ChoiceChip(
+              key: Key('hook-$i'),
+              selected: hooks[i].startUs == model.startUs,
+              label: Text('${formatTimecode(hooks[i].startUs, millis: false)} · ${(hooks[i].score * 100).round()}%'),
+              onSelected: (_) => model.useHook(hooks[i]),
+            ),
+        ],
+      ),
+    ];
   }
 
   Widget _coverSection(BuildContext context) {
@@ -828,6 +901,7 @@ class _Preview extends StatefulWidget {
   const _Preview({
     required this.project,
     required this.images,
+    required this.audio,
     required this.playheadUs,
     required this.selectedId,
     required this.onSelect,
@@ -838,6 +912,7 @@ class _Preview extends StatefulWidget {
 
   final Project project;
   final SceneImages images;
+  final SceneAudio? audio;
   final int playheadUs;
   final String? selectedId;
   final ValueChanged<String?> onSelect;
@@ -897,7 +972,7 @@ class _PreviewState extends State<_Preview> {
               borderRadius: BorderRadius.circular(12),
               child: CustomPaint(
                 key: const Key('preview'),
-                painter: _PreviewPainter(widget.project, frame, widget.images, widget.selectedId, widget.selectionColor),
+                painter: _PreviewPainter(widget.project, frame, widget.images, widget.selectedId, widget.selectionColor, widget.audio),
               ),
             ),
           );
@@ -908,17 +983,18 @@ class _PreviewState extends State<_Preview> {
 }
 
 class _PreviewPainter extends CustomPainter {
-  _PreviewPainter(this.project, this.frame, this.images, this.selectedId, this.selectionColor);
+  _PreviewPainter(this.project, this.frame, this.images, this.selectedId, this.selectionColor, this.audio);
 
   final Project project;
   final int frame;
   final SceneImages images;
   final String? selectedId;
   final Color selectionColor;
+  final SceneAudio? audio;
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintFrame(canvas, size, project, frame, images);
+    paintFrame(canvas, size, project, frame, images, audio: audio);
     final id = selectedId;
     if (id == null) return;
     final l = findLayer(project, id);
@@ -940,5 +1016,6 @@ class _PreviewPainter extends CustomPainter {
       old.frame != frame ||
       !identical(old.images, images) ||
       old.selectedId != selectedId ||
-      old.selectionColor != selectionColor;
+      old.selectionColor != selectionColor ||
+      !identical(old.audio, audio);
 }

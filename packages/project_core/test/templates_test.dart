@@ -17,9 +17,9 @@ Project project(int durationUs, {bool cover = true, String artist = 'InkBeat'}) 
     );
 
 void main() {
-  test('there are ten templates with unique ids', () {
-    expect(projectTemplates.length, 10);
-    expect(projectTemplates.map((t) => t.id).toSet().length, 10);
+  test('there are fourteen templates with unique ids', () {
+    expect(projectTemplates.length, 14);
+    expect(projectTemplates.map((t) => t.id).toSet().length, 14);
     expect(templateById('cinematic'), isNotNull);
     expect(templateById('nope'), isNull);
   });

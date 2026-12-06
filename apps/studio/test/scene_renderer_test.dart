@@ -84,4 +84,54 @@ void main() {
       }
     });
   });
+
+  testWidgets('visualizer bars follow the audio level', (tester) async {
+    await tester.runAsync(() async {
+      const frames = 300;
+      AudioFeatures level(double v) => AudioFeatures(
+            sampleRate: 22050,
+            durationUs: 3 * microsPerSecond,
+            frames: frames,
+            bands: Float32List(frames * featureBands)..fillRange(0, frames * featureBands, v),
+            rms: Float32List(frames)..fillRange(0, frames, v),
+            onset: Float32List(frames),
+          );
+      const p = Project(
+        id: 'viz',
+        title: 't',
+        canvas: CanvasSpec(width: 64, height: 112, fps: FrameRate(30, 1)),
+        durationUs: 2 * microsPerSecond,
+        layers: <Layer>[
+          VisualizerLayer(
+            id: 'v',
+            startUs: 0,
+            endUs: 2 * microsPerSecond,
+            z: 1,
+            bands: 8,
+            width: 1,
+            height: 0.5,
+            color: 0xFFFFFFFF,
+            attackMs: 0,
+            releaseMs: 0,
+            thickness: 1,
+          ),
+        ],
+      );
+      expect(isStaticScene(p), isFalse);
+      final images = SceneImages(<String, ui.Image>{});
+      final loud = await renderFrameRgba(p, 15, images, 64, 112, audio: SceneAudio(level(1)));
+      final quiet = await renderFrameRgba(p, 15, images, 64, 112, audio: SceneAudio(level(0)));
+      int lit(Uint8List rgba) {
+        var n = 0;
+        for (var i = 0; i < rgba.length; i += 4) {
+          if (rgba[i] > 200) n++;
+        }
+        return n;
+      }
+
+      expect(lit(loud), greaterThan(lit(quiet) * 5));
+      expect(pixel(loud, 64, 32, 40), greaterThan(200));
+      expect(pixel(quiet, 64, 32, 40), lessThan(100));
+    });
+  });
 }

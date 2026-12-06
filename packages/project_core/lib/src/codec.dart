@@ -120,6 +120,7 @@ Project projectFromJson(Map<String, Object?> input) {
         layers.add(ImageLayer(
           id: id, startUs: startUs, endUs: endUs, z: z,
           assetId: l.string('assetId'), fit: fit ?? ImageFit.cover,
+          mask: ImageMask.values.where((m) => m.name == (l.optString('mask') ?? 'none')).firstOrNull ?? ImageMask.none,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
       case 'text':
@@ -146,6 +147,34 @@ Project projectFromJson(Map<String, Object?> input) {
           radius: l.optNumber('radius') ?? 0,
           color: c1 ?? 0xFF101216,
           color2: c2,
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
+        ));
+      case 'visualizer':
+        final styleName = l.optString('style') ?? 'bars';
+        final vstyle = VisualizerStyle.values.where((v) => v.name == styleName).firstOrNull;
+        if (vstyle == null) {
+          layers.add(UnknownLayer(
+            id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
+          ));
+          break;
+        }
+        final vc1 = parseColor(l.optString('color') ?? '#F2F4F7');
+        if (vc1 == null) l.fail('color', 'expected #RRGGBB or #AARRGGBB');
+        final vc2raw = l.optString('color2');
+        final vc2 = vc2raw == null ? null : parseColor(vc2raw);
+        if (vc2raw != null && vc2 == null) l.fail('color2', 'expected #RRGGBB or #AARRGGBB');
+        layers.add(VisualizerLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          style: vstyle,
+          bands: l.optInteger('bands') ?? 32,
+          width: l.optNumber('width') ?? 0.8,
+          height: l.optNumber('height') ?? 0.18,
+          color: vc1 ?? 0xFFF2F4F7,
+          color2: vc2,
+          sensitivity: l.optNumber('sensitivity') ?? 1,
+          attackMs: l.optNumber('attackMs') ?? 30,
+          releaseMs: l.optNumber('releaseMs') ?? 220,
+          thickness: l.optNumber('thickness') ?? 0.6,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
       default:
@@ -228,6 +257,7 @@ Map<String, Object?> _layerToJson(Layer l) {
         ...common,
         'assetId': i.assetId,
         'fit': i.fit.name,
+        if (i.mask != ImageMask.none) 'mask': i.mask.name,
         'transform': i.transform.toJson(),
       },
     final TextLayer t => <String, Object?>{
@@ -247,6 +277,21 @@ Map<String, Object?> _layerToJson(Layer l) {
         'color': colorToHex(sh.color),
         if (sh.color2 != null) 'color2': colorToHex(sh.color2!),
         'transform': sh.transform.toJson(),
+      },
+    final VisualizerLayer v => <String, Object?>{
+        'type': 'visualizer',
+        ...common,
+        'style': v.style.name,
+        'bands': v.bands,
+        'width': v.width,
+        'height': v.height,
+        'color': colorToHex(v.color),
+        if (v.color2 != null) 'color2': colorToHex(v.color2!),
+        'sensitivity': v.sensitivity,
+        'attackMs': v.attackMs,
+        'releaseMs': v.releaseMs,
+        'thickness': v.thickness,
+        'transform': v.transform.toJson(),
       },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };

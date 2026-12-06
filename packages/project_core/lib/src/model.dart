@@ -10,6 +10,10 @@ enum AssetType { audio, image, video }
 
 enum ImageFit { cover, contain }
 
+enum ImageMask { none, circle, rounded }
+
+enum VisualizerStyle { bars, mirror, circle, wave, pulse, progress }
+
 class CanvasSpec {
   const CanvasSpec({required this.width, required this.height, required this.fps});
 
@@ -106,11 +110,13 @@ class ImageLayer extends Layer {
     required this.assetId,
     this.fit = ImageFit.cover,
     this.transform = Transform2D.centered,
+    this.mask = ImageMask.none,
   });
 
   final String assetId;
   final ImageFit fit;
   final Transform2D transform;
+  final ImageMask mask;
 
   ImageLayer copyWith({
     String? id,
@@ -120,6 +126,7 @@ class ImageLayer extends Layer {
     int? endUs,
     int? z,
     Transform2D? transform,
+    ImageMask? mask,
   }) =>
       ImageLayer(
         id: id ?? this.id,
@@ -129,6 +136,7 @@ class ImageLayer extends Layer {
         assetId: assetId ?? this.assetId,
         fit: fit ?? this.fit,
         transform: transform ?? this.transform,
+        mask: mask ?? this.mask,
       );
 
   @override
@@ -140,10 +148,11 @@ class ImageLayer extends Layer {
       other.z == z &&
       other.assetId == assetId &&
       other.fit == fit &&
-      other.transform == transform;
+      other.transform == transform &&
+      other.mask == mask;
 
   @override
-  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit, transform);
+  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit, transform, mask);
 }
 
 class TextLayer extends Layer {
@@ -274,6 +283,100 @@ class ShapeLayer extends Layer {
 
   @override
   int get hashCode => Object.hash(id, startUs, endUs, z, kind, width, height, radius, color, color2, transform);
+}
+
+class VisualizerLayer extends Layer {
+  const VisualizerLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    this.style = VisualizerStyle.bars,
+    this.bands = 32,
+    this.width = 0.8,
+    this.height = 0.18,
+    this.color = 0xFFF2F4F7,
+    this.color2,
+    this.sensitivity = 1,
+    this.attackMs = 30,
+    this.releaseMs = 220,
+    this.thickness = 0.6,
+    this.transform = Transform2D.centered,
+  });
+
+  static const int minBands = 4;
+  static const int maxBands = 96;
+
+  final VisualizerStyle style;
+  final int bands;
+  final double width;
+  final double height;
+  final int color;
+  final int? color2;
+  final double sensitivity;
+  final double attackMs;
+  final double releaseMs;
+  final double thickness;
+  final Transform2D transform;
+
+  VisualizerLayer copyWith({
+    String? id,
+    int? startUs,
+    int? endUs,
+    int? z,
+    VisualizerStyle? style,
+    int? bands,
+    double? width,
+    double? height,
+    int? color,
+    int? color2,
+    bool clearColor2 = false,
+    double? sensitivity,
+    double? attackMs,
+    double? releaseMs,
+    double? thickness,
+    Transform2D? transform,
+  }) =>
+      VisualizerLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        style: style ?? this.style,
+        bands: bands ?? this.bands,
+        width: width ?? this.width,
+        height: height ?? this.height,
+        color: color ?? this.color,
+        color2: clearColor2 ? null : (color2 ?? this.color2),
+        sensitivity: sensitivity ?? this.sensitivity,
+        attackMs: attackMs ?? this.attackMs,
+        releaseMs: releaseMs ?? this.releaseMs,
+        thickness: thickness ?? this.thickness,
+        transform: transform ?? this.transform,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VisualizerLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.style == style &&
+      other.bands == bands &&
+      other.width == width &&
+      other.height == height &&
+      other.color == color &&
+      other.color2 == color2 &&
+      other.sensitivity == sensitivity &&
+      other.attackMs == attackMs &&
+      other.releaseMs == releaseMs &&
+      other.thickness == thickness &&
+      other.transform == transform;
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, style, bands, width, height, color, color2, sensitivity,
+      attackMs, releaseMs, thickness, transform);
 }
 
 class UnknownLayer extends Layer {
@@ -469,6 +572,19 @@ class Project {
           }
           if (sh.radius.isNaN || sh.radius < 0 || sh.radius > 0.5) errors.add('layers.${sh.id}.radius: must be 0..0.5');
           errors.addAll(sh.transform.validate('layers.${sh.id}.transform', sh.durationUs));
+        case final VisualizerLayer v:
+          if (v.bands < VisualizerLayer.minBands || v.bands > VisualizerLayer.maxBands) {
+            errors.add('layers.${v.id}.bands: must be ${VisualizerLayer.minBands}..${VisualizerLayer.maxBands}');
+          }
+          if (v.width.isNaN || v.width <= 0 || v.width > 3 || v.height.isNaN || v.height <= 0 || v.height > 3) {
+            errors.add('layers.${v.id}: width and height must be 0..3');
+          }
+          if (v.sensitivity.isNaN || v.sensitivity < 0.1 || v.sensitivity > 5) errors.add('layers.${v.id}.sensitivity: 0.1..5');
+          if (v.attackMs.isNaN || v.attackMs < 0 || v.attackMs > 2000 || v.releaseMs.isNaN || v.releaseMs < 0 || v.releaseMs > 5000) {
+            errors.add('layers.${v.id}: attack 0..2000 ms, release 0..5000 ms');
+          }
+          if (v.thickness.isNaN || v.thickness < 0.05 || v.thickness > 1) errors.add('layers.${v.id}.thickness: 0.05..1');
+          errors.addAll(v.transform.validate('layers.${v.id}.transform', v.durationUs));
         case UnknownLayer():
           break;
       }

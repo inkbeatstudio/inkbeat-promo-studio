@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkbeat_studio/src/editor/editor_model.dart';
@@ -258,6 +260,43 @@ void main() {
     m.deleteSelected();
     expect(findLayer(m.project, id), isNull);
     expect(m.project.assets, isEmpty);
+    await m.flush();
+    m.dispose();
+  });
+
+  test('tempo, beats and best fragments come from the analysis', () async {
+    const rate = 22050;
+    final x = Float32List(rate * 40);
+    for (var t = 0.1; t < 40; t += 0.5) {
+      final start = (t * rate).round();
+      for (var i = 0; i < 300 && start + i < x.length; i++) {
+        x[start + i] = (t >= 20 && t < 35 ? 0.9 : 0.2) * math.sin(2 * math.pi * 1200 * i / rate) * math.exp(-i / 60);
+      }
+    }
+    fakes.features = computeFeatures(x, rate);
+    fakes.songDurationUs = 40 * microsPerSecond;
+    final m = await newModel(title: 't');
+    await m.importAudio(fakes.writeFile('beat.wav', 100).path);
+    m.setFragmentSeconds(15);
+    expect(m.tempo, isNotNull);
+    expect(m.tempo!.bpm, closeTo(120, 2));
+    expect(m.tempoIsManual, isFalse);
+    expect(m.beatTimesInFragment.length, closeTo(30, 2));
+    final hooks = m.hooks;
+    expect(hooks, isNotEmpty);
+    expect(hooks.first.startUs, inInclusiveRange(18 * microsPerSecond, 22 * microsPerSecond));
+    m.useHook(hooks.first);
+    expect(m.startUs, hooks.first.startUs - hooks.first.startUs % startStepUs);
+    m.scaleTempo(0.5);
+    expect(m.tempoIsManual, isTrue);
+    expect(m.tempo!.bpm, closeTo(60, 1));
+    m.nudgeBeatOffset(10000);
+    m.resetTempo();
+    expect(m.tempoIsManual, isFalse);
+    final viz = m.addVisualizerLayer();
+    m.updateSelectedVisualizer((v) => v.copyWith(style: VisualizerStyle.circle, bands: 48));
+    expect((findLayer(m.project, viz)! as VisualizerLayer).bands, 48);
+    expect(m.project.validate(), isEmpty);
     await m.flush();
     m.dispose();
   });

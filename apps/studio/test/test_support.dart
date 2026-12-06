@@ -24,6 +24,7 @@ class Fakes {
   bool audioUnreadable = false;
   bool imageUnreadable = false;
   ReleaseInfo? release;
+  AudioFeatures? features;
 
   late final ProjectStore store = ProjectStore(Directory('${root.path}${Platform.pathSeparator}projects'), random: Random(3));
 
@@ -32,7 +33,8 @@ class Fakes {
         analyzer: (path) async {
           if (audioUnreadable) throw const FormatException('unreadable');
           if (songDurationUs < minimumAudioDurationUs) throw AudioTooShort(songDurationUs);
-          return fakeWaveform(songDurationUs);
+          final f = features;
+          return f == null ? fakeWaveform(songDurationUs) : fakeWaveform(songDurationUs).withAnalysis(f, estimateTempo(f));
         },
         imageValidator: (path) async {
           if (imageUnreadable) throw const FormatException('bad image');

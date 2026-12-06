@@ -11,6 +11,7 @@ String layerLabel(Layer l) => switch (l) {
       final TextLayer t => t.text.trim().isEmpty ? l.id : t.text.trim(),
       ImageLayer() => l.id,
       ShapeLayer() => l.id,
+      VisualizerLayer() => l.id,
       UnknownLayer() => l.id,
     };
 
@@ -18,6 +19,7 @@ IconData layerIcon(Layer l) => switch (l) {
       TextLayer() => Icons.title,
       ImageLayer() => Icons.image_outlined,
       ShapeLayer() => Icons.crop_square,
+      VisualizerLayer() => Icons.graphic_eq,
       UnknownLayer() => Icons.extension_outlined,
     };
 
@@ -176,7 +178,7 @@ class _TimelineViewState extends State<TimelineView> {
                             behavior: HitTestBehavior.opaque,
                             onTapDown: (e) => widget.onSeek(_us(e.localPosition.dx).clamp(0, d)),
                             onHorizontalDragUpdate: (e) => widget.onSeek(_us(e.localPosition.dx).clamp(0, d)),
-                            child: CustomPaint(painter: _RulerPainter(_pps, d, c.muted, c.raised)),
+                            child: CustomPaint(painter: _RulerPainter(_pps, d, c.muted, c.raised, widget.extraSnapTargets, c.accent)),
                           ),
                         ),
                         for (var i = 0; i < layers.length; i++)
@@ -226,6 +228,7 @@ class _TimelineViewState extends State<TimelineView> {
       TextLayer() => const Color(0xFF3159A8),
       ImageLayer() => const Color(0xFF2F7A5B),
       ShapeLayer() => const Color(0xFF7A5B2F),
+      VisualizerLayer() => const Color(0xFF6B3FA0),
       UnknownLayer() => const Color(0xFF5A6372),
     };
     final keyTimes = (transformOf(l)?.keyTimes ?? const <int>{}).toList()..sort();
@@ -358,16 +361,27 @@ class _LabelCell extends StatelessWidget {
 }
 
 class _RulerPainter extends CustomPainter {
-  _RulerPainter(this.pps, this.durationUs, this.color, this.background);
+  _RulerPainter(this.pps, this.durationUs, this.color, this.background, this.beats, this.beatColor);
 
   final double pps;
   final int durationUs;
   final Color color;
   final Color background;
+  final List<int> beats;
+  final Color beatColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    if (pps >= 20) {
+      final bp = Paint()
+        ..color = beatColor.withValues(alpha: 0.55)
+        ..strokeWidth = 1;
+      for (final b in beats) {
+        final x = b / microsPerSecond * pps;
+        canvas.drawLine(Offset(x, size.height - 4), Offset(x, size.height), bp);
+      }
+    }
     final seconds = durationUs / microsPerSecond;
     final step = pps >= 120 ? 0.5 : (pps >= 40 ? 1.0 : (pps >= 15 ? 5.0 : 10.0));
     final labelEvery = pps >= 120 ? 1.0 : (pps >= 40 ? 5.0 : (pps >= 15 ? 10.0 : 30.0));
@@ -398,5 +412,10 @@ class _RulerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RulerPainter old) =>
-      old.pps != pps || old.durationUs != durationUs || old.color != color || old.background != background;
+      old.pps != pps ||
+      old.durationUs != durationUs ||
+      old.color != color ||
+      old.background != background ||
+      !identical(old.beats, beats) ||
+      old.beatColor != beatColor;
 }

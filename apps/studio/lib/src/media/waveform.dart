@@ -15,15 +15,75 @@ class WaveformData {
     required this.channels,
     required this.peaks,
     required this.bucketUs,
+    this.features,
+    this.tempo,
   });
 
   final int durationUs;
+  final AudioFeatures? features;
+  final TempoEstimate? tempo;
   final int sampleRate;
   final int channels;
   final Float32List peaks;
   final int bucketUs;
 
   int get buckets => peaks.length;
+
+  WaveformData withAnalysis(AudioFeatures? f, TempoEstimate? t) => WaveformData(
+        durationUs: durationUs,
+        sampleRate: sampleRate,
+        channels: channels,
+        peaks: peaks,
+        bucketUs: bucketUs,
+        features: f,
+        tempo: t,
+      );
+}
+
+class MonoDownsampler {
+  MonoDownsampler(this.sampleRate, this.channels) : factor = sampleRate > 32000 ? 2 : 1;
+
+  final int sampleRate;
+  final int channels;
+  final int factor;
+  final List<Float32List> _chunks = <Float32List>[];
+  double _carry = 0;
+  int _carried = 0;
+  int _length = 0;
+
+  int get outputRate => sampleRate ~/ factor;
+
+  void add(Float32List interleaved) {
+    final n = interleaved.length ~/ channels;
+    final out = Float32List(n ~/ factor + 1);
+    var o = 0;
+    for (var i = 0; i < n; i++) {
+      var m = 0.0;
+      for (var c = 0; c < channels; c++) {
+        m += interleaved[i * channels + c];
+      }
+      _carry += m / channels;
+      _carried++;
+      if (_carried == factor) {
+        out[o++] = _carry / factor;
+        _carry = 0;
+        _carried = 0;
+      }
+    }
+    _chunks.add(Float32List.sublistView(out, 0, o));
+    _length += o;
+  }
+
+  Float32List finish() {
+    final all = Float32List(_length);
+    var p = 0;
+    for (final c in _chunks) {
+      all.setAll(p, c);
+      p += c.length;
+    }
+    _chunks.clear();
+    return all;
+  }
 }
 
 class AudioTooShort implements Exception {
@@ -91,14 +151,17 @@ WaveformData analyzeAudioFile(String path) {
   final reader = NativeAudioReader.open(media, path);
   try {
     final acc = WaveformAccumulator(reader.sampleRate, reader.channels);
+    final mono = MonoDownsampler(reader.sampleRate, reader.channels);
     while (true) {
       final chunk = reader.read(8192);
       if (chunk.isEmpty) break;
       acc.add(chunk);
+      mono.add(chunk);
     }
     final data = acc.finish();
     if (data.durationUs < minimumAudioDurationUs) throw AudioTooShort(data.durationUs);
-    return data;
+    final features = computeFeatures(mono.finish(), mono.outputRate);
+    return data.withAnalysis(features, estimateTempo(features));
   } finally {
     reader.close();
   }

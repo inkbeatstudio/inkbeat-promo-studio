@@ -15,10 +15,12 @@ class TemplateGallery extends StatefulWidget {
     required this.selectedId,
     required this.label,
     required this.onApply,
+    this.audio,
   });
 
   final Project project;
   final SceneImages images;
+  final SceneAudio? audio;
   final String? selectedId;
   final String label;
   final ValueChanged<String> onApply;
@@ -70,6 +72,7 @@ class _TemplateGalleryState extends State<TemplateGallery> {
                 name: s.templateName(t.id),
                 project: previews[t.id]!,
                 images: widget.images,
+                audio: widget.audio,
                 selected: widget.selectedId == t.id,
                 dimmed: t.needsCover && !hasCover,
                 hint: t.needsCover && !hasCover ? s.templateNeedsCover : null,
@@ -89,6 +92,7 @@ class _TemplateCard extends StatelessWidget {
     required this.name,
     required this.project,
     required this.images,
+    required this.audio,
     required this.selected,
     required this.dimmed,
     required this.hint,
@@ -99,6 +103,7 @@ class _TemplateCard extends StatelessWidget {
   final String name;
   final Project project;
   final SceneImages images;
+  final SceneAudio? audio;
   final bool selected;
   final bool dimmed;
   final String? hint;
@@ -127,7 +132,7 @@ class _TemplateCard extends StatelessWidget {
                 child: Opacity(
                   opacity: dimmed ? 0.55 : 1,
                   child: RepaintBoundary(
-                    child: CustomPaint(painter: _ThumbPainter(project, frame, images)),
+                    child: CustomPaint(painter: _ThumbPainter(project, frame, images, audio)),
                   ),
                 ),
               ),
@@ -148,15 +153,17 @@ class _TemplateCard extends StatelessWidget {
 }
 
 class _ThumbPainter extends CustomPainter {
-  _ThumbPainter(this.project, this.frame, this.images);
+  _ThumbPainter(this.project, this.frame, this.images, this.audio);
 
   final Project project;
   final int frame;
   final SceneImages images;
+  final SceneAudio? audio;
 
   @override
-  void paint(Canvas canvas, Size size) => paintFrame(canvas, size, project, frame, images);
+  void paint(Canvas canvas, Size size) => paintFrame(canvas, size, project, frame, images, audio: audio);
 
   @override
-  bool shouldRepaint(_ThumbPainter old) => !identical(old.project, project) || old.frame != frame || !identical(old.images, images);
+  bool shouldRepaint(_ThumbPainter old) =>
+      !identical(old.project, project) || old.frame != frame || !identical(old.images, images) || !identical(old.audio, audio);
 }

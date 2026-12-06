@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:inkbeat_studio/src/export/exporter.dart';
+import 'package:inkbeat_studio/src/media/music_analysis.dart';
 import 'package:inkbeat_studio/src/render/scene_renderer.dart';
 import 'package:project_core/project_core.dart';
 
@@ -119,6 +120,32 @@ void main() {
       p = await store.save(p);
       final r = await exporter.export(p, inOut('cover_title_mp3_15s.mp4'), ExportPreset.vertical1080);
       return describe(r, ExportPreset.vertical1080, 15 * microsPerSecond);
+    });
+  }, timeout: const Timeout(Duration(minutes: 10)));
+
+  testWidgets('spectrum template with audio-reactive layers, 1080x1920 15 s', (tester) async {
+    await run(tester, 'template_spectrum_15s', () async {
+      var p = await store.create(title: 'Спектр');
+      final (a, audio) = await store.importAsset(p, File(inFixtures('sync_click_48k_stereo_30s.wav')), AssetType.audio);
+      final (b, cover) = await store.importAsset(a, File(inFixtures('cover_1080x1920.png')), AssetType.image);
+      p = b.copyWith(
+        durationUs: 15 * microsPerSecond,
+        audio: AudioTrack(assetId: audio.id, sourceStartUs: 3 * microsPerSecond),
+        layers: <Layer>[
+          ImageLayer(id: 'cover', startUs: 0, endUs: 15 * microsPerSecond, z: 0, assetId: cover.id),
+          const TextLayer(id: 'title', startUs: 0, endUs: 15 * microsPerSecond, z: 10, text: 'Спектр'),
+        ],
+      );
+      p = await store.save(applyTemplate(p, templateById('spectrum')!));
+      final r = await exporter.export(p, inOut('template_spectrum_15s.mp4'), ExportPreset.vertical1080);
+      final features = await readFeatureCache(store, p, audio);
+      expect(features, isNotNull);
+      final tempo = estimateTempo(features!);
+      return <String, Object?>{
+        ...describe(r, ExportPreset.vertical1080, 15 * microsPerSecond),
+        'tempoBpm': tempo?.bpm,
+        'tempoConfidence': tempo?.confidence,
+      };
     });
   }, timeout: const Timeout(Duration(minutes: 10)));
 

@@ -227,6 +227,10 @@ class S {
         'polaroid' => _t('Полароїд', 'Polaroid'),
         'boldType' => _t('Великий шрифт', 'Bold type'),
         'bottomBar' => _t('Нижня плашка', 'Bottom bar'),
+        'vinyl' => _t('Вініл', 'Vinyl'),
+        'player' => _t('Плеєр', 'Player'),
+        'waveform' => _t('Хвиля', 'Waveform'),
+        'spectrum' => _t('Спектр', 'Spectrum'),
         _ => id,
       };
 
@@ -308,4 +312,43 @@ class S {
   String get customColor => _t('Свій колір', 'Custom color');
   String get colorFormatHint => _t('Формат #RRGGBB або #AARRGGBB', 'Format #RRGGBB or #AARRGGBB');
   String get apply => _t('Застосувати', 'Apply');
+
+  String get addVisualizer => _t('Візуалізатор', 'Visualizer');
+  String get visualizerNeedsAudio => _t('Імпортуйте пісню — візуалізатор рухатиметься в такт музиці.',
+      'Import a song and the visualizer will move with the music.');
+  String get visualizerStyle => _t('Вигляд', 'Style');
+  String vizStyleName(String n) => switch (n) {
+        'bars' => _t('Стовпчики', 'Bars'),
+        'mirror' => _t('Дзеркальні стовпчики', 'Mirrored bars'),
+        'circle' => _t('Коло', 'Circle'),
+        'wave' => _t('Хвиля гучності', 'Loudness wave'),
+        'pulse' => _t('Пульс басу', 'Bass pulse'),
+        'progress' => _t('Прогрес треку', 'Track progress'),
+        _ => n,
+      };
+  String get vizBands => _t('Смуг', 'Bands');
+  String get vizSensitivity => _t('Чутливість', 'Sensitivity');
+  String get vizAttack => _t('Наростання', 'Attack');
+  String get vizRelease => _t('Згасання', 'Release');
+  String get vizThickness => _t('Товщина', 'Thickness');
+  String get secondColor => _t('Другий колір', 'Second color');
+  String get maskNone => _t('Без маски', 'No mask');
+  String get maskCircle => _t('Коло', 'Circle');
+  String get maskRounded => _t('Заокруглена', 'Rounded');
+
+  String get tempo => _t('Темп і біт', 'Tempo and beat');
+  String get tempoUnknown => _t('Темп не вдалося визначити впевнено.',
+      'The tempo could not be detected reliably.');
+  String tempoAuto(String bpm, int conf) => _t('$bpm BPM · впевненість $conf%', '$bpm BPM · confidence $conf%');
+  String tempoManual(String bpm) => _t('$bpm BPM · задано вручну', '$bpm BPM · set manually');
+  String get tempoSlower => _t('Повільніше на 0,5 BPM', 'Slower by 0.5 BPM');
+  String get tempoFaster => _t('Швидше на 0,5 BPM', 'Faster by 0.5 BPM');
+  String get beatEarlier => _t('Біт раніше на 10 мс', 'Beat 10 ms earlier');
+  String get beatLater => _t('Біт пізніше на 10 мс', 'Beat 10 ms later');
+  String get tempoReset => _t('Як визначено', 'Detected value');
+  String get tempoHint => _t('Сітка бітів показана на шкалі таймлайну, кліпи до неї прилипають.',
+      'Beats are marked on the timeline ruler and clips snap to them.');
+  String get bestFragments => _t('Найкращі фрагменти', 'Best fragments');
+  String get bestFragmentsHint => _t('Знайдено за енергією, повторами і ритмом. Натисніть, щоб вибрати.',
+      'Found by energy, repetition and rhythm. Tap to use one.');
 }

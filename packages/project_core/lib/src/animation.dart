@@ -249,7 +249,7 @@ class Transform2D {
         ...x.validate('$path.x', min: -1, max: 2, durationUs: durationUs),
         ...y.validate('$path.y', min: -1, max: 2, durationUs: durationUs),
         ...scale.validate('$path.scale', min: minScale, max: maxScale, durationUs: durationUs),
-        ...rotation.validate('$path.rotation', min: -3600, max: 3600, durationUs: durationUs),
+        ...rotation.validate('$path.rotation', min: -36000, max: 36000, durationUs: durationUs),
         ...opacity.validate('$path.opacity', min: 0, max: 1, durationUs: durationUs),
       ];
 
