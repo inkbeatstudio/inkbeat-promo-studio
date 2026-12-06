@@ -122,7 +122,7 @@ class LayerPanel extends StatelessWidget {
           const SizedBox(height: Space.xs),
           Text(s.motionHint, style: TextStyle(color: c.muted, fontSize: 12)),
           const SizedBox(height: Space.s),
-          for (final prop in TransformProperty.values) _PropertyRow(model: model, layer: l, transform: tr, prop: prop),
+          for (final prop in AnimProperty.values) _PropertyRow(model: model, layer: l, transform: tr, prop: prop),
           _EasingRow(model: model, layer: l),
         ],
       ],
@@ -398,7 +398,7 @@ class _PropertyRow extends StatelessWidget {
   final EditorModel model;
   final Layer layer;
   final Transform2D transform;
-  final TransformProperty prop;
+  final AnimProperty prop;
 
   @override
   Widget build(BuildContext context) {
@@ -409,23 +409,23 @@ class _PropertyRow extends StatelessWidget {
     final current = v.at(local);
     final hasKey = v.keys.any((k) => k.timeUs == local);
     final (min, max) = switch (prop) {
-      TransformProperty.x => (-0.5, 1.5),
-      TransformProperty.y => (-0.5, 1.5),
-      TransformProperty.scale => (0.05, 4.0),
-      TransformProperty.rotation => (-180.0, 180.0),
-      TransformProperty.opacity => (0.0, 1.0),
+      AnimProperty.x => (-0.5, 1.5),
+      AnimProperty.y => (-0.5, 1.5),
+      AnimProperty.scale => (0.05, 4.0),
+      AnimProperty.rotation => (-180.0, 180.0),
+      AnimProperty.opacity => (0.0, 1.0),
     };
     final label = switch (prop) {
-      TransformProperty.x => s.posX,
-      TransformProperty.y => s.posY,
-      TransformProperty.scale => s.scale,
-      TransformProperty.rotation => s.rotation,
-      TransformProperty.opacity => s.opacity,
+      AnimProperty.x => s.posX,
+      AnimProperty.y => s.posY,
+      AnimProperty.scale => s.scale,
+      AnimProperty.rotation => s.rotation,
+      AnimProperty.opacity => s.opacity,
     };
     String fmt(double x) => switch (prop) {
-          TransformProperty.rotation => '${x.toStringAsFixed(0)}°',
-          TransformProperty.scale => '${(x * 100).round()}%',
-          TransformProperty.opacity => '${(x * 100).round()}%',
+          AnimProperty.rotation => '${x.toStringAsFixed(0)}°',
+          AnimProperty.scale => '${(x * 100).round()}%',
+          AnimProperty.opacity => '${(x * 100).round()}%',
           _ => '${(x * 100).round()}%',
         };
     return Row(

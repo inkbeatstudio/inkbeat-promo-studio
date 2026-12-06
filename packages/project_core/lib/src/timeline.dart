@@ -167,7 +167,7 @@ int snapTime(int timeUs, Iterable<int> targets, int toleranceUs) {
 Project setLayerProperty(
   Project p,
   String id,
-  TransformProperty prop,
+  AnimProperty prop,
   int timeUs,
   double value, {
   Easing easing = Easing.easeInOut,
@@ -180,7 +180,7 @@ Project setLayerProperty(
   return replaceLayer(p, copyLayer(l, transform: next));
 }
 
-bool hasKeyAt(Project p, String id, TransformProperty prop, int timeUs) {
+bool hasKeyAt(Project p, String id, AnimProperty prop, int timeUs) {
   final l = findLayer(p, id);
   final tr = l == null ? null : transformOf(l);
   if (l == null || tr == null) return false;
@@ -188,7 +188,7 @@ bool hasKeyAt(Project p, String id, TransformProperty prop, int timeUs) {
   return tr.property(prop).keys.any((k) => k.timeUs == local);
 }
 
-Project toggleKeyframe(Project p, String id, TransformProperty prop, int timeUs) {
+Project toggleKeyframe(Project p, String id, AnimProperty prop, int timeUs) {
   final l = _require(p, id);
   final tr = transformOf(l);
   if (tr == null) throw TimelineException('layer $id has no transform');
@@ -200,7 +200,7 @@ Project toggleKeyframe(Project p, String id, TransformProperty prop, int timeUs)
   return replaceLayer(p, copyLayer(l, transform: tr.withProperty(prop, next)));
 }
 
-Project clearAnimation(Project p, String id, TransformProperty prop, int timeUs) {
+Project clearAnimation(Project p, String id, AnimProperty prop, int timeUs) {
   final l = _require(p, id);
   final tr = transformOf(l);
   if (tr == null) throw TimelineException('layer $id has no transform');
@@ -231,7 +231,7 @@ Easing? keyEasingAt(Project p, String id, int timeUs) {
   final tr = l == null ? null : transformOf(l);
   if (l == null || tr == null) return null;
   final local = timeUs - l.startUs;
-  for (final prop in TransformProperty.values) {
+  for (final prop in AnimProperty.values) {
     for (final k in tr.property(prop).keys) {
       if (k.timeUs == local) return k.easing;
     }

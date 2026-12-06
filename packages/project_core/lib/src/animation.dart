@@ -182,7 +182,7 @@ class ResolvedTransform {
   final double opacity;
 }
 
-enum TransformProperty { x, y, scale, rotation, opacity }
+enum AnimProperty { x, y, scale, rotation, opacity }
 
 class Transform2D {
   const Transform2D({
@@ -213,35 +213,35 @@ class Transform2D {
   ResolvedTransform at(int localUs) =>
       ResolvedTransform(x.at(localUs), y.at(localUs), scale.at(localUs), rotation.at(localUs), opacity.at(localUs));
 
-  AnimatedValue property(TransformProperty p) => switch (p) {
-        TransformProperty.x => x,
-        TransformProperty.y => y,
-        TransformProperty.scale => scale,
-        TransformProperty.rotation => rotation,
-        TransformProperty.opacity => opacity,
+  AnimatedValue property(AnimProperty p) => switch (p) {
+        AnimProperty.x => x,
+        AnimProperty.y => y,
+        AnimProperty.scale => scale,
+        AnimProperty.rotation => rotation,
+        AnimProperty.opacity => opacity,
       };
 
-  Transform2D withProperty(TransformProperty p, AnimatedValue v) => Transform2D(
-        x: p == TransformProperty.x ? v : x,
-        y: p == TransformProperty.y ? v : y,
-        scale: p == TransformProperty.scale ? v : scale,
-        rotation: p == TransformProperty.rotation ? v : rotation,
-        opacity: p == TransformProperty.opacity ? v : opacity,
+  Transform2D withProperty(AnimProperty p, AnimatedValue v) => Transform2D(
+        x: p == AnimProperty.x ? v : x,
+        y: p == AnimProperty.y ? v : y,
+        scale: p == AnimProperty.scale ? v : scale,
+        rotation: p == AnimProperty.rotation ? v : rotation,
+        opacity: p == AnimProperty.opacity ? v : opacity,
       );
 
-  Transform2D map(AnimatedValue Function(TransformProperty p, AnimatedValue v) f) => Transform2D(
-        x: f(TransformProperty.x, x),
-        y: f(TransformProperty.y, y),
-        scale: f(TransformProperty.scale, scale),
-        rotation: f(TransformProperty.rotation, rotation),
-        opacity: f(TransformProperty.opacity, opacity),
+  Transform2D map(AnimatedValue Function(AnimProperty p, AnimatedValue v) f) => Transform2D(
+        x: f(AnimProperty.x, x),
+        y: f(AnimProperty.y, y),
+        scale: f(AnimProperty.scale, scale),
+        rotation: f(AnimProperty.rotation, rotation),
+        opacity: f(AnimProperty.opacity, opacity),
       );
 
   Transform2D shifted(int deltaUs, {required int durationUs}) =>
       map((_, v) => v.shifted(deltaUs, durationUs: durationUs));
 
   Set<int> get keyTimes => <int>{
-        for (final p in TransformProperty.values)
+        for (final p in AnimProperty.values)
           for (final k in property(p).keys) k.timeUs,
       };
 

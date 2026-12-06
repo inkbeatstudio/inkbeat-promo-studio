@@ -184,7 +184,7 @@ void main() {
     final id = m.addTextLayer('Hello');
     expect(m.selectedId, id);
     for (var i = 1; i <= 10; i++) {
-      m.setSelectedProperty(TransformProperty.x, 0.5 + i / 100, group: 'drag');
+      m.setSelectedProperty(AnimProperty.x, 0.5 + i / 100, group: 'drag');
     }
     m.endGroup();
     expect((m.selectedLayer! as TextLayer).x, closeTo(0.6, 1e-9));
@@ -222,9 +222,9 @@ void main() {
     m.updateSelectedShape((x) => x.copyWith(kind: ShapeKind.ellipse, color: 0xFFFFD166));
     expect((findLayer(m.project, shape)! as ShapeLayer).kind, ShapeKind.ellipse);
     m.seek(2 * microsPerSecond);
-    m.toggleSelectedKey(TransformProperty.opacity);
+    m.toggleSelectedKey(AnimProperty.opacity);
     m.seek(4 * microsPerSecond);
-    m.setSelectedProperty(TransformProperty.opacity, 0.2);
+    m.setSelectedProperty(AnimProperty.opacity, 0.2);
     m.setSelectedKeyEasing(Easing.linear);
     final sh = findLayer(m.project, shape)! as ShapeLayer;
     expect(sh.transform.opacity.keys.length, 2);

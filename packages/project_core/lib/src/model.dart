@@ -176,8 +176,8 @@ class TextLayer extends Layer {
     TextAppearance? style,
   }) {
     var t = transform ?? this.transform;
-    if (x != null) t = t.withProperty(TransformProperty.x, t.x.withValue(x));
-    if (y != null) t = t.withProperty(TransformProperty.y, t.y.withValue(y));
+    if (x != null) t = t.withProperty(AnimProperty.x, t.x.withValue(x));
+    if (y != null) t = t.withProperty(AnimProperty.y, t.y.withValue(y));
     return TextLayer(
       id: id ?? this.id,
       startUs: startUs ?? this.startUs,

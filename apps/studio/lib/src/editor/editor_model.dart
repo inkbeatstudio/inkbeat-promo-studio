@@ -233,7 +233,8 @@ class EditorModel extends ChangeNotifier {
   }
 
   void seek(int us) {
-    final v = us.clamp(0, math.max(0, _project.durationUs - minLayerDurationUs(_project)));
+    final int limit = math.max(0, _project.durationUs - minLayerDurationUs(_project));
+    final int v = us.clamp(0, limit);
     if (v == _playheadUs) return;
     _playheadUs = v;
     _notify();
@@ -290,7 +291,8 @@ class EditorModel extends ChangeNotifier {
   String addTextLayer(String text) {
     if (_project.layers.length >= maxLayers) return '';
     final id = uniqueLayerId(_project, 'text');
-    final start = _playheadUs.clamp(0, math.max(0, _project.durationUs - minLayerDurationUs(_project)));
+    final int limit = math.max(0, _project.durationUs - minLayerDurationUs(_project));
+    final int start = _playheadUs.clamp(0, limit);
     final end = math.min(_project.durationUs, start + 3 * microsPerSecond);
     final layer = TextLayer(
       id: id,
@@ -381,17 +383,17 @@ class EditorModel extends ChangeNotifier {
     if (id != null) edit((p) => moveLayerInStack(p, id, direction));
   }
 
-  void setSelectedProperty(TransformProperty prop, double value, {String? group}) {
+  void setSelectedProperty(AnimProperty prop, double value, {String? group}) {
     final id = selectedId;
     if (id != null) edit((p) => setLayerProperty(p, id, prop, _playheadUs, value), group: group);
   }
 
-  void toggleSelectedKey(TransformProperty prop) {
+  void toggleSelectedKey(AnimProperty prop) {
     final id = selectedId;
     if (id != null) edit((p) => toggleKeyframe(p, id, prop, _playheadUs));
   }
 
-  void clearSelectedAnimation(TransformProperty prop) {
+  void clearSelectedAnimation(AnimProperty prop) {
     final id = selectedId;
     if (id != null) edit((p) => clearAnimation(p, id, prop, _playheadUs));
   }

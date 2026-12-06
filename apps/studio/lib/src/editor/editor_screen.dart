@@ -359,8 +359,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         _keys.requestFocus();
       },
       onMoveSelected: (x, y) {
-        model.setSelectedProperty(TransformProperty.x, x, group: 'drag-x');
-        model.setSelectedProperty(TransformProperty.y, y, group: 'drag-x');
+        model.setSelectedProperty(AnimProperty.x, x, group: 'drag-x');
+        model.setSelectedProperty(AnimProperty.y, y, group: 'drag-x');
       },
       onDragEnd: model.endGroup,
       selectionColor: c.accent,

@@ -96,9 +96,9 @@ void main() {
     });
 
     test('split creates two valid layers with continuous animation', () {
-      var p = setLayerProperty(base(), 'title', TransformProperty.opacity, 2 * s, 0);
-      p = toggleKeyframe(p, 'title', TransformProperty.opacity, 2 * s);
-      p = setLayerProperty(p, 'title', TransformProperty.opacity, 6 * s, 1, easing: Easing.linear);
+      var p = setLayerProperty(base(), 'title', AnimProperty.opacity, 2 * s, 0);
+      p = toggleKeyframe(p, 'title', AnimProperty.opacity, 2 * s);
+      p = setLayerProperty(p, 'title', AnimProperty.opacity, 6 * s, 1, easing: Easing.linear);
       final before = (findLayer(p, 'title')! as TextLayer).transform.opacity.at(2 * s);
       p = splitLayer(p, 'title', 4 * s);
       expect(p.validate(), isEmpty);
@@ -113,16 +113,16 @@ void main() {
     });
 
     test('keyframes are added only after the first key exists', () {
-      var p = setLayerProperty(base(), 'title', TransformProperty.scale, 3 * s, 1.5);
+      var p = setLayerProperty(base(), 'title', AnimProperty.scale, 3 * s, 1.5);
       var t = findLayer(p, 'title')! as TextLayer;
       expect(t.transform.scale.isAnimated, isFalse);
       expect(t.transform.scale.value, 1.5);
-      p = toggleKeyframe(p, 'title', TransformProperty.scale, 2 * s);
-      p = setLayerProperty(p, 'title', TransformProperty.scale, 5 * s, 3);
+      p = toggleKeyframe(p, 'title', AnimProperty.scale, 2 * s);
+      p = setLayerProperty(p, 'title', AnimProperty.scale, 5 * s, 3);
       t = findLayer(p, 'title')! as TextLayer;
       expect(t.transform.scale.keys.map((k) => k.timeUs), <int>[0, 3 * s]);
-      expect(hasKeyAt(p, 'title', TransformProperty.scale, 5 * s), isTrue);
-      p = clearAnimation(p, 'title', TransformProperty.scale, 5 * s);
+      expect(hasKeyAt(p, 'title', AnimProperty.scale, 5 * s), isTrue);
+      p = clearAnimation(p, 'title', AnimProperty.scale, 5 * s);
       expect((findLayer(p, 'title')! as TextLayer).transform.scale, const AnimatedValue(3));
     });
 
@@ -144,8 +144,8 @@ void main() {
     });
 
     test('stretching keeps full-length layers full and moves end keys', () {
-      var p = toggleKeyframe(base(), 'bg', TransformProperty.scale, 0);
-      p = setLayerProperty(p, 'bg', TransformProperty.scale, 10 * s, 1.2);
+      var p = toggleKeyframe(base(), 'bg', AnimProperty.scale, 0);
+      p = setLayerProperty(p, 'bg', AnimProperty.scale, 10 * s, 1.2);
       final longer = stretchToDuration(p, 20 * s);
       final bg = findLayer(longer, 'bg')! as ImageLayer;
       expect(bg.endUs, 20 * s);
@@ -158,7 +158,7 @@ void main() {
     });
 
     test('easing of the key under the playhead can be changed', () {
-      var p = toggleKeyframe(base(), 'title', TransformProperty.opacity, 2 * s);
+      var p = toggleKeyframe(base(), 'title', AnimProperty.opacity, 2 * s);
       p = setKeyEasing(p, 'title', 2 * s, Easing.hold);
       expect(keyEasingAt(p, 'title', 2 * s), Easing.hold);
       expect(keyEasingAt(p, 'title', 3 * s), isNull);
@@ -250,8 +250,8 @@ void main() {
           ),
         ),
       );
-      p = toggleKeyframe(p, 'title', TransformProperty.y, 2 * s);
-      p = setLayerProperty(p, 'title', TransformProperty.y, 4 * s, 0.4);
+      p = toggleKeyframe(p, 'title', AnimProperty.y, 2 * s);
+      p = setLayerProperty(p, 'title', AnimProperty.y, 4 * s, 0.4);
       final back = decodeProject(encodeProject(p));
       expect(back.layers, p.layers);
       expect(encodeProject(back), encodeProject(p));
