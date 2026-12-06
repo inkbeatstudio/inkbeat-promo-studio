@@ -119,7 +119,7 @@ if (Test-Path $adb) {
     $aac = [regex]::Matches($xml, '<MediaCodec\s+name="([^"]+)"\s+type="audio/mp4a-latm"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -match 'enc' } | Select-Object -Unique
     Add-Check 'android_codecs' 'INFO' ("{0}: AVC encoders [{1}]; AAC encoders [{2}] (from XML, informative)" -f $d, (@($enc) -join ', '), (@($aac) -join ', '))
   }
-} else { Add-Check 'android_sdk' 'FAIL' "adb not found under $sdkRoot (install Android SDK Platform-Tools)" }
+} else { Add-Check 'android_sdk' 'WARN' "adb not found under $sdkRoot (needed later for the Android stage)" }
 
 $mfSource = @'
 using System;

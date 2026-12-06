@@ -16,5 +16,7 @@
 - Код без коментарів (правило CONTRIBUTING.md).
 ### Виправлено
 - `doctor.ps1`, `bootstrap.ps1`: ASCII + UTF-8 BOM — Windows PowerShell 5.1 неправильно читав UTF-8 без BOM.
+### Змінено (платформи)
+- ADR-0008: спочатку Windows; Android/iOS після M1. `bootstrap.ps1`: Android-кроки лише з `-Android`; `doctor.ps1`: Android SDK — WARN.
 ### Перевірено
 - `doctor.ps1` на Windows 10 LTSC 2019: H.264 (Quick Sync + програмний) і AAC енкодери доступні.

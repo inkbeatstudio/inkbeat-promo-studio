@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
   [string]$Org = 'app.inkbeat',
-  [switch]$SkipAndroid,
+  [switch]$Android,
   [switch]$SkipWindows
 )
 
@@ -100,7 +100,7 @@ if (-not $SkipWindows) {
   }
 }
 
-if (-not $SkipAndroid) {
+if ($Android) {
   if (Invoke-Step 'build_apk' 'flutter' @('build', 'apk', '--release') $App) {
     $apk = Join-Path $App 'build\app\outputs\flutter-apk\app-release.apk'
     Add-Result 'apk_size' (Test-Path $apk) ("{0:N1} MB (debug-signed, local testing only)" -f ((Get-Item $apk -ErrorAction SilentlyContinue).Length / 1MB))

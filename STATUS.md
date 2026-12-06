@@ -1,9 +1,9 @@
 # Стан проєкту
 
-**Оновлено:** 2026-12-06 · **Етап:** M0 — у роботі, **gate не пройдено** · **M1:** не розпочато (лише після gate M0, див. CONTRIBUTING.md і docs/00_START.md)
+**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — у роботі, **gate не пройдено** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** не розпочато (лише після gate M0, див. CONTRIBUTING.md і docs/00_START.md)
 
 ## Чому M0 не закрито
-Gate M0 = «hello app збирається і запускається на Windows і Android». Поки що код писався на Linux-машині без Windows, Android-пристрою і без доступу до Dart SDK (мережеві обмеження, див. ADR-0002). Тести не імітувались — нижче чесні рівні доказів.
+Gate M0 = «hello app збирається і запускається на Windows» (ADR-0008). Поки що код писався на Linux-машині без Windows, Android-пристрою і без доступу до Dart SDK (мережеві обмеження, див. ADR-0002). Тести не імітувались — нижче чесні рівні доказів.
 
 ## Що зроблено
 | Артефакт | Рівень доказу |
@@ -22,18 +22,19 @@ Gate M0 = «hello app збирається і запускається на Wind
 ## Відкриті рішення власника
 1. ADR-0005 — розділення M1 на M1a / M1b.
 2. ADR-0006 — візуальний напрям.
+   (ADR-0008 «спочатку Windows» — прийнято 2026-12-06.)
 3. Package ID — `app.inkbeat.inkbeat_studio` чи інший (до публікації обов'язково).
 4. GitHub-репозиторій (приватний) і CI — див. docs/GITHUB.md.
 
 ## Наступні кроки
-1. На Windows-ноутбуці (docs/SETUP_WINDOWS.md): встановити Flutter 3.50.2 і Android SDK, увімкнути Developer Mode (VS 2022 C++ і Windows SDK уже є); повторити `tools\doctor.ps1`, потім `tools\bootstrap.ps1` з підключеним телефоном.
+1. На Windows-ноутбуці (docs/SETUP_WINDOWS.md): встановити Flutter 3.50.2, увімкнути Developer Mode (VS 2022 C++ і Windows SDK уже є); повторити `tools\doctor.ps1`, потім `tools\bootstrap.ps1`.
 2. Виправити помилки за логами `build-logs\doctor-*.json`, `build-logs\m0-*\summary.json`, доки всі кроки bootstrap не стануть PASS.
 3. Після gate M0: записати версії ОС/пристроїв і енкодери H.264/AAC → закомітити `pubspec.lock` і платформні папки → **M1a** за ADR-0003/0004:
    1. `packages/project_core`: раціональний час, схема v1 + міграції, атомарне збереження з `.bak`, санітизація імен — з юніт-тестами;
    2. Windows: Source Reader + MF SinkWriter H.264/AAC; `probe` + `sync` на фікстурах;
-   3. Android: MediaExtractor/MediaCodec + EGL Surface input + MediaMuxer; той самий тест;
    4. UI M1a: імпорт → trim → заголовок → прев'ю з аудіо → експорт із прогресом/скасуванням;
-   5. gate M1: `probe` і `sync` PASS для 15/30/60 с, 720/1080, mono/stereo, 44.1/48 kHz на обох ОС.
+   5. gate M1: `probe` і `sync` PASS для 15/30/60 с, 720/1080, mono/stereo, 44.1/48 kHz на Windows.
+4. Після M1 — етап Android та iOS на реальних пристроях (ADR-0008).
 
 ## Відомі дефекти / ризики
 - Dart- і PowerShell-код ще не компілювався: можливі дрібні помилки на першому запуску.
