@@ -1,9 +1,9 @@
 # Стан проєкту
 
-**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — у роботі, **gate не пройдено** · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** не розпочато (лише після gate M0, див. CONTRIBUTING.md і docs/00_START.md)
+**Оновлено:** 2026-12-06 · **Етап:** M0 (Windows) — **gate пройдено 2026-12-06** · наступний: M1a (Windows) · **Платформи:** спочатку Windows, iOS і Android — після M1 (ADR-0008) · **M1:** готовий до старту
 
-## Чому M0 не закрито
-Gate M0 = «hello app збирається і запускається на Windows» (ADR-0008). Поки що код писався на Linux-машині без Windows, Android-пристрою і без доступу до Dart SDK (мережеві обмеження, див. ADR-0002). Тести не імітувались — нижче чесні рівні доказів.
+## Gate M0 (Windows) — PASS
+`tools\bootstrap.ps1`, 2026-12-06 19:27, Windows 10 Enterprise LTSC 2019 (17763), i5-8265U, 8 ГБ, Flutter 3.50.2 / Dart 3.14.2: flutter_version, flutter_create, sources_untouched, pub_get, analyze (0 помилок, 5 info), test (24/24), license_audit (25 пакетів, 0 відмов), build_windows, run_windows — **усі PASS**. Платформні папки й `pubspec.lock` закомічено (a3b2b04).
 
 ## Що зроблено
 | Артефакт | Рівень доказу |
@@ -14,8 +14,10 @@ Gate M0 = «hello app збирається і запускається на Wind
 | `tools/toolchain.json` — Flutter 3.50.2 закріплено за тегом | candidate |
 | `apps/studio` — hello app + віджет-тести + тест токенів | **VERIFIED-TARGET**: `analyze` PASS, `test` 22/22 PASS на Windows; release-збірка запускається на Windows 10 LTSC 2019 (скриншот 2026-12-06 19:26) |
 | `tools/doctor.ps1` | **VERIFIED-TARGET** (Windows 10 LTSC 17763, 2026-12-06): H.264 Quick Sync + програмний H.264, AAC — є |
-| `tools/bootstrap.ps1` | **UNVERIFIED** |
-| Збірки Windows / Android / iOS | **BLOCKED** до запуску на ноутбуці |
+| `tools/bootstrap.ps1` | **VERIFIED-TARGET**: усі кроки PASS |
+| Збірка Windows | **VERIFIED-TARGET** |
+| Збірки Android / iOS | відкладено (ADR-0008) |
+| Брендинг Windows: заголовок вікна, `app_icon.ico` (панама, `tools/brand/make_icons.py`), метадані exe | зроблено, чекає перевірки на ноутбуці |
 
 Деталі: `docs/TESTING.md`.
 
@@ -27,9 +29,8 @@ Gate M0 = «hello app збирається і запускається на Wind
 4. GitHub-репозиторій (приватний) і CI — див. docs/GITHUB.md.
 
 ## Наступні кроки
-1. На Windows-ноутбуці (docs/SETUP_WINDOWS.md): встановити Flutter 3.50.2, увімкнути Developer Mode (VS 2022 C++ і Windows SDK уже є); повторити `tools\doctor.ps1`, потім `tools\bootstrap.ps1`.
-2. Виправити помилки за логами `build-logs\doctor-*.json`, `build-logs\m0-*\summary.json`, доки всі кроки bootstrap не стануть PASS.
-3. Після gate M0: записати версії ОС/пристроїв і енкодери H.264/AAC → закомітити `pubspec.lock` і платформні папки → **M1a** за ADR-0003/0004:
+1. `git pull` + `tools\bootstrap.ps1` — перевірити нову іконку і заголовок вікна.
+2. **M1a** (Windows) за ADR-0003/0004:
    1. `packages/project_core`: раціональний час, схема v1 + міграції, атомарне збереження з `.bak`, санітизація імен — з юніт-тестами;
    2. Windows: Source Reader + MF SinkWriter H.264/AAC; `probe` + `sync` на фікстурах;
    4. UI M1a: імпорт → trim → заголовок → прев'ю з аудіо → експорт із прогресом/скасуванням;
@@ -38,7 +39,7 @@ Gate M0 = «hello app збирається і запускається на Wind
 
 ## Відомі дефекти / ризики
 - Flutter 3.47+ позначив `package:flutter/material.dart` як deprecated на користь пакета `material_ui`: міграцію робимо в M1 після ліцензійного аудиту пакета.
-- `flutter create` згенерував стандартну іконку Flutter, заголовок вікна `inkbeat_studio` і шаблонний README у `apps/studio` — замінити на власні до будь-якого показу.
+- Іконки Android/iOS ще стандартні Flutter — замінити на Android/iOS-етапі.
 - Dart- і PowerShell-код ще не компілювався: можливі дрібні помилки на першому запуску.
 - Драйвер Intel UHD 620 датований 2019 р.: апаратний H.264 може бути нестабільним — тримати програмний fallback.
 - Inno Setup просить комерційну ліцензію для комерційного використання (ADR-0007).

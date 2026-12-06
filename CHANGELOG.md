@@ -1,5 +1,12 @@
 # Журнал змін
 
+## 2026-12-06 — M0 (Windows) завершено
+- Gate M0 на Windows 10 LTSC 2019: усі кроки `bootstrap.ps1` PASS.
+- Платформні папки Windows/Android/iOS і `pubspec.lock` у репозиторії.
+- Власна іконка Windows (панама), заголовок вікна «InkBeat Promo Studio», метадані exe; назва InkBeat на Android/iOS; без шаблонних коментарів і README Flutter.
+- `tools/brand/make_icons.py` — генератор іконки без сторонніх бібліотек.
+- Мова інтерфейсу за системною локаллю.
+
 ## 2026-12-06 — M0 (gate не закрито)
 ### Додано
 - Blueprint v1.0, правила розробки (CONTRIBUTING.md), стартове завдання (docs/00_START.md).

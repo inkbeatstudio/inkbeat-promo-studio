@@ -5,8 +5,8 @@
     "name": "Середовище та hello app",
     "requirements": "Environment doctor, pinned Flutter, hello app Windows/Android, codec probe, dependency audit, ADR",
     "acceptance": "tools/bootstrap.ps1 PASS на Windows (ADR-0008); doctor.json показує H.264/AAC енкодери; Android/iOS — після M1",
-    "status": "in_progress",
-    "evidence": "2026-12-06: скрипти й hello app написано, ще не запускались на Windows/Android; інструменти перевірки протестовано на Linux"
+    "status": "done (Windows)",
+    "evidence": "2026-12-06: bootstrap.ps1 усі кроки PASS на Windows 10 LTSC 2019; Android/iOS — після M1 (ADR-0008)"
   },
   {
     "id": "F01",

@@ -70,3 +70,9 @@
 - Мова інтерфейсу англійська при системній `uk-UA`: `S.of` брав локаль MaterialApp (за замовчуванням en-US), а не системну. Виправлено + 2 віджет-тести (uk/en).
 - Заголовок вікна `inkbeat_studio` та іконка Flutter — шаблон `flutter create`; замінити після коміту платформних папок.
 - Рядок «windows · windows» дублювався — залишено одне значення.
+
+## 2026-12-06 19:27 — gate M0 (Windows): PASS
+`tools\bootstrap.ps1` → `build-logs\m0-20261206-192725\summary.json`: усі кроки PASS (flutter_version, flutter_create, sources_untouched, android_min_sdk_line, pub_get, analyze, test 24/24, license_audit 25/0, build_windows, run_windows). Рівень: VERIFIED-TARGET.
+
+## 2026-12-06 — іконка Windows
+`python -I tools/brand/make_icons.py --ico apps/studio/windows/runner/resources/app_icon.ico`: 9 розмірів (16–256), PNG-в-ICO; перевірено ffprobe і візуально (256 і 32 px). Рівень: VERIFIED-LINUX; вигляд у Windows — чекає перевірки.
