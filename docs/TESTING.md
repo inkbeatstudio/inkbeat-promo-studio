@@ -46,3 +46,6 @@
 | Java | WARN — не в PATH (достатньо JBR з Android Studio) |
 
 Висновок: експорт H.264/AAC засобами Windows на базовій машині можливий (ризик R2 знято). Драйвер Intel UHD 620 від 2019 р. — апаратний енкодер може поводитись нестабільно; програмний H264 MFT лишається запасним шляхом (ADR-0003).
+
+## 2026-12-06 15:46 — doctor після встановлення Flutter (Windows)
+`tools\doctor.ps1`: **No FAIL checks**. Flutter 3.50.2 (framework 7ba05ddf9b7a, Dart 3.14.2) — PASS; Developer Mode — PASS; Android SDK і Java — WARN (Android відкладено, ADR-0008). Рівень: VERIFIED-TARGET.
