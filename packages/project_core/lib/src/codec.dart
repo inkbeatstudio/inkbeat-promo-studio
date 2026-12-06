@@ -129,6 +129,25 @@ Project projectFromJson(Map<String, Object?> input) {
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.title, (m) => l.fail('transform', m)),
           style: TextAppearance.fromJson(l.json['style'], (m) => l.fail('style', m)),
         ));
+      case 'shape':
+        final kindName = l.optString('kind') ?? 'rectangle';
+        final kind = ShapeKind.values.where((k) => k.name == kindName).firstOrNull;
+        if (kind == null) l.fail('kind', 'unknown shape $kindName');
+        final c1 = parseColor(l.optString('color') ?? '#101216');
+        if (c1 == null) l.fail('color', 'expected #RRGGBB or #AARRGGBB');
+        final c2raw = l.optString('color2');
+        final c2 = c2raw == null ? null : parseColor(c2raw);
+        if (c2raw != null && c2 == null) l.fail('color2', 'expected #RRGGBB or #AARRGGBB');
+        layers.add(ShapeLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          kind: kind ?? ShapeKind.rectangle,
+          width: l.optNumber('width') ?? 1,
+          height: l.optNumber('height') ?? 1,
+          radius: l.optNumber('radius') ?? 0,
+          color: c1 ?? 0xFF101216,
+          color2: c2,
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
+        ));
       default:
         layers.add(UnknownLayer(
           id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
@@ -217,6 +236,17 @@ Map<String, Object?> _layerToJson(Layer l) {
         'text': t.text,
         'transform': t.transform.toJson(),
         'style': t.style.toJson(),
+      },
+    final ShapeLayer sh => <String, Object?>{
+        'type': 'shape',
+        ...common,
+        'kind': sh.kind.name,
+        'width': sh.width,
+        'height': sh.height,
+        'radius': sh.radius,
+        'color': colorToHex(sh.color),
+        if (sh.color2 != null) 'color2': colorToHex(sh.color2!),
+        'transform': sh.transform.toJson(),
       },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };

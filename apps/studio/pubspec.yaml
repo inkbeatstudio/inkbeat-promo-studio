@@ -21,3 +21,63 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/Inter/OFL.txt
+    - assets/fonts/Montserrat/OFL.txt
+    - assets/fonts/Oswald/OFL.txt
+    - assets/fonts/PlayfairDisplay/OFL.txt
+    - assets/fonts/Rubik/OFL.txt
+    - assets/fonts/Unbounded/OFL.txt
+    - assets/fonts/Lora/OFL.txt
+    - assets/fonts/Caveat/OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter/Inter-400.ttf
+        - asset: assets/fonts/Inter/Inter-700.ttf
+          weight: 700
+        - asset: assets/fonts/Inter/Inter-900.ttf
+          weight: 900
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat/Montserrat-400.ttf
+        - asset: assets/fonts/Montserrat/Montserrat-700.ttf
+          weight: 700
+        - asset: assets/fonts/Montserrat/Montserrat-900.ttf
+          weight: 900
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/Oswald/Oswald-400.ttf
+        - asset: assets/fonts/Oswald/Oswald-700.ttf
+          weight: 700
+    - family: Playfair Display
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-400.ttf
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-900.ttf
+          weight: 900
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik/Rubik-400.ttf
+        - asset: assets/fonts/Rubik/Rubik-700.ttf
+          weight: 700
+        - asset: assets/fonts/Rubik/Rubik-900.ttf
+          weight: 900
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded/Unbounded-400.ttf
+        - asset: assets/fonts/Unbounded/Unbounded-700.ttf
+          weight: 700
+        - asset: assets/fonts/Unbounded/Unbounded-900.ttf
+          weight: 900
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora/Lora-400.ttf
+        - asset: assets/fonts/Lora/Lora-700.ttf
+          weight: 700
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat/Caveat-400.ttf
+        - asset: assets/fonts/Caveat/Caveat-700.ttf
+          weight: 700

@@ -143,6 +143,38 @@ void main() {
       expect(snapTime(3 * s + 60000, targets, 50000), 3 * s + 60000);
     });
 
+    test('stretching keeps full-length layers full and moves end keys', () {
+      var p = toggleKeyframe(base(), 'bg', TransformProperty.scale, 0);
+      p = setLayerProperty(p, 'bg', TransformProperty.scale, 10 * s, 1.2);
+      final longer = stretchToDuration(p, 20 * s);
+      final bg = findLayer(longer, 'bg')! as ImageLayer;
+      expect(bg.endUs, 20 * s);
+      expect(bg.transform.scale.keys.last.timeUs, 20 * s);
+      expect(findLayer(longer, 'title')!.endUs, 6 * s);
+      final shorter = stretchToDuration(p, 3 * s);
+      expect(shorter.validate(), isEmpty);
+      expect(findLayer(shorter, 'bg')!.endUs, 3 * s);
+      expect(findLayer(shorter, 'title')!.endUs, 3 * s);
+    });
+
+    test('easing of the key under the playhead can be changed', () {
+      var p = toggleKeyframe(base(), 'title', TransformProperty.opacity, 2 * s);
+      p = setKeyEasing(p, 'title', 2 * s, Easing.hold);
+      expect(keyEasingAt(p, 'title', 2 * s), Easing.hold);
+      expect(keyEasingAt(p, 'title', 3 * s), isNull);
+    });
+
+    test('shapes round trip and validate', () {
+      final p = addLayer(
+        base(),
+        const ShapeLayer(id: 'sh', startUs: 0, endUs: 10 * s, z: 5, kind: ShapeKind.ellipse, width: 0.5, height: 0.2, color: 0x80FF0000, color2: 0xFF0000FF),
+      );
+      expect(p.validate(), isEmpty);
+      expect(decodeProject(encodeProject(p)).layers, p.layers);
+      final bad = replaceLayer(p, (findLayer(p, 'sh')! as ShapeLayer).copyWith(width: 0, radius: 0.9));
+      expect(bad.validate().join(' '), allOf(contains('width and height'), contains('radius')));
+    });
+
     test('changing project duration keeps every layer valid', () {
       final p = setProjectDuration(base(), 3 * s);
       expect(p.validate(), isEmpty);

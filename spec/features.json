@@ -46,7 +46,8 @@
     "name": "Timeline",
     "requirements": "Trim split snap zoom scrub, шари, undo redo, keyframes position scale opacity rotation",
     "acceptance": "Preview та export збігаються в межах одного кадру для таймінгу",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "2026-12-06: таймлайн (переміщення, обрізка з обох боків, розрізання, прилипання, масштаб, курсор), шари (текст, фігура, зображення; порядок, дублювання, видалення), undo/redo з групуванням, ключові кадри позиції/масштабу/повороту/прозорості з вибором переходу; перетягування шару в прев'ю. Тести: timeline_test, editor_model_test."
   },
   {
     "id": "F05",
@@ -54,7 +55,8 @@
     "name": "Текст",
     "requirements": "Шрифти, обведення, тінь, вирівнювання, safe zones, кирилиця, перенесення",
     "acceptance": "Довгі рядки не обрізані, шрифт має fallback",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "8 вбудованих шрифтів OFL з українською абеткою (Inter, Montserrat, Oswald, Playfair Display, Rubik, Unbounded, Lora, Caveat), насиченість, курсив, розмір, колір, вирівнювання, інтервали, ширина, ВЕЛИКІ, обведення, тінь, підкладка; перенесення рядків."
   },
   {
     "id": "F06",
@@ -62,7 +64,8 @@
     "name": "Шаблони",
     "requirements": "Minimal, vinyl, player, cover, waveform, spectrum, teaser, retro, cinematic, split",
     "acceptance": "Кожен шаблон реально рендериться, редагується, має ліцензію",
-    "status": "planned"
+    "status": "in progress (Windows): 10 шаблонів, UNVERIFIED",
+    "evidence": "Мінімал, Наближення, Кіно, Постер, Навпіл, Ретро, Тизер, Полароїд, Великий шрифт, Нижня плашка — з живими мініатюрами; vinyl/player/waveform/spectrum — після візуалізаторів (W4). Тест: templates_test (усі шаблони валідні для 1/4/15/60 с, з обкладинкою і без)."
   },
   {
     "id": "F07",

@@ -26,6 +26,7 @@ class ImportOutcome {
 
 const String coverLayerId = 'cover';
 const String titleLayerId = 'title';
+const int maxLayers = 60;
 const List<int> fragmentPresetsSeconds = <int>[15, 30, 60];
 const int startStepUs = 10000;
 
@@ -36,7 +37,8 @@ class EditorModel extends ChangeNotifier {
     required this.analyzer,
     required this.imageValidator,
     this.saveDelay = const Duration(milliseconds: 600),
-  }) : _project = project;
+  })  : _project = project,
+        _history = History<Project>(project);
 
   final ProjectStore store;
   final AudioAnalyzer analyzer;
@@ -44,6 +46,9 @@ class EditorModel extends ChangeNotifier {
   final Duration saveDelay;
 
   Project _project;
+  final History<Project> _history;
+  String? _selectedId;
+  int _playheadUs = 0;
   WaveformData? _waveform;
   bool _analyzing = false;
   bool _importing = false;
@@ -55,6 +60,20 @@ class EditorModel extends ChangeNotifier {
   bool _disposed = false;
 
   Project get project => _project;
+  bool get canUndo => _history.canUndo;
+  bool get canRedo => _history.canRedo;
+  int get playheadUs => _playheadUs;
+  String? get selectedId => _selectedId != null && findLayer(_project, _selectedId!) != null ? _selectedId : null;
+  Layer? get selectedLayer {
+    final id = selectedId;
+    return id == null ? null : findLayer(_project, id);
+  }
+
+  String get artistText => _project.artist;
+  String? get templateId {
+    final v = _project.extra[templateExtraKey];
+    return v is String ? v : null;
+  }
   WaveformData? get waveform => _waveform;
   bool get analyzing => _analyzing;
   bool get importing => _importing;
@@ -132,7 +151,7 @@ class EditorModel extends ChangeNotifier {
       final (withAsset, asset) = await store.importAsset(_project, File(path), AssetType.audio);
       final fragment = math.min(30 * microsPerSecond, data.durationUs);
       var p = withAsset.copyWith(audio: AudioTrack(assetId: asset.id, sourceStartUs: 0));
-      p = _withDuration(p, fragment);
+      p = stretchToDuration(p, fragment);
       if (titleText.trim().isEmpty) {
         p = _withTitle(p, _stripExtension(asset.originalName ?? ''));
       }
@@ -157,19 +176,18 @@ class EditorModel extends ChangeNotifier {
       }
       final (withAsset, asset) = await store.importAsset(_project, File(path), AssetType.image);
       final existing = coverLayer;
-      final layer = ImageLayer(
-        id: coverLayerId,
-        startUs: 0,
-        endUs: withAsset.durationUs,
-        z: 0,
-        assetId: asset.id,
-        fit: existing?.fit ?? ImageFit.cover,
-      );
-      final layers = <Layer>[
-        for (final l in withAsset.layers)
-          if (l.id != coverLayerId) l,
-        layer,
-      ];
+      final layer = existing != null
+          ? existing.copyWith(assetId: asset.id)
+          : ImageLayer(
+              id: coverLayerId,
+              startUs: 0,
+              endUs: withAsset.durationUs,
+              z: _project.layers.any((l) => l is ShapeLayer && l.id == 'bg') ? 10 : 0,
+              assetId: asset.id,
+            );
+      final layers = existing != null
+          ? <Layer>[for (final l in withAsset.layers) l.id == coverLayerId ? layer : l]
+          : <Layer>[...withAsset.layers, layer];
       _apply(_dropUnreferenced(withAsset.copyWith(layers: layers)));
       return const ImportOutcome.ok();
     } finally {
@@ -181,7 +199,7 @@ class EditorModel extends ChangeNotifier {
   void setFragmentSeconds(int seconds) {
     if (_project.audio == null || songDurationUs <= 0) return;
     final d = math.min(seconds * microsPerSecond, songDurationUs);
-    var p = _withDuration(_project, d);
+    var p = stretchToDuration(_project, d);
     final start = math.min(startUs, math.max(0, songDurationUs - d));
     p = p.copyWith(audio: p.audio!.copyWith(sourceStartUs: start));
     _apply(p);
@@ -193,38 +211,237 @@ class EditorModel extends ChangeNotifier {
     var v = math.min(math.max(us, 0), maxStartUs);
     v -= v % startStepUs;
     if (v == audio.sourceStartUs) return;
-    _apply(_project.copyWith(audio: audio.copyWith(sourceStartUs: v)));
+    _apply(_project.copyWith(audio: audio.copyWith(sourceStartUs: v)), group: 'start');
   }
 
   void setTitle(String text) {
     final t = text.length > maxTextLength ? text.substring(0, maxTextLength) : text;
     if (t == titleText) return;
-    _apply(_withTitle(_project, t));
+    _apply(_withTitle(_project, t), group: 'title');
   }
 
   void setFit(ImageFit fit) {
     final l = coverLayer;
     if (l == null || l.fit == fit) return;
-    _apply(_project.copyWith(layers: <Layer>[for (final x in _project.layers) x.id == coverLayerId ? l.copyWith(fit: fit) : x]));
+    _apply(replaceLayer(_project, l.copyWith(fit: fit)));
   }
+
+  void select(String? id) {
+    if (id == _selectedId) return;
+    _selectedId = id;
+    _notify();
+  }
+
+  void seek(int us) {
+    final v = us.clamp(0, math.max(0, _project.durationUs - minLayerDurationUs(_project)));
+    if (v == _playheadUs) return;
+    _playheadUs = v;
+    _notify();
+  }
+
+  void undo() {
+    final p = _history.undo();
+    if (p == null) return;
+    _project = p;
+    _scheduleSave();
+    _notify();
+  }
+
+  void redo() {
+    final p = _history.redo();
+    if (p == null) return;
+    _project = p;
+    _scheduleSave();
+    _notify();
+  }
+
+  void endGroup() => _history.endGroup();
+
+  bool edit(Project Function(Project p) change, {String? group}) {
+    try {
+      final next = change(_project);
+      if (identical(next, _project)) return false;
+      if (next.validate().isNotEmpty) return false;
+      _apply(next, group: group);
+      return true;
+    } on TimelineException {
+      return false;
+    }
+  }
+
+  void setArtist(String text) {
+    final t = text.length > maxTextLength ? text.substring(0, maxTextLength) : text;
+    if (t == _project.artist) return;
+    final layers = <Layer>[
+      for (final l in _project.layers)
+        if (l is TextLayer && l.id == artistLayerId) l.copyWith(text: t) else l,
+    ];
+    _apply(_project.copyWith(artist: t, layers: layers), group: 'artist');
+  }
+
+  void applyTemplateById(String id, {String label = ''}) {
+    final t = templateById(id);
+    if (t == null) return;
+    _apply(applyTemplate(_project, t, label: label));
+    _selectedId = null;
+    _notify();
+  }
+
+  String addTextLayer(String text) {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, 'text');
+    final start = _playheadUs.clamp(0, math.max(0, _project.durationUs - minLayerDurationUs(_project)));
+    final end = math.min(_project.durationUs, start + 3 * microsPerSecond);
+    final layer = TextLayer(
+      id: id,
+      startUs: start,
+      endUs: math.max(end, start + minLayerDurationUs(_project)),
+      z: nextZ(_project),
+      text: text,
+      transform: const Transform2D(),
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  String addShapeLayer() {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, 'shape');
+    final layer = ShapeLayer(
+      id: id,
+      startUs: 0,
+      endUs: _project.durationUs,
+      z: nextZ(_project),
+      width: 0.8,
+      height: 0.2,
+      radius: 0.1,
+      color: 0xCC101216,
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  Future<ImportOutcome> addImageLayer(String path) async {
+    if (_project.layers.length >= maxLayers) return const ImportOutcome.failed(ImportProblem.unreadable);
+    _importing = true;
+    _notify();
+    try {
+      try {
+        await imageValidator(path);
+      } catch (e) {
+        return ImportOutcome.failed(ImportProblem.unreadable, '$e');
+      }
+      final (withAsset, asset) = await store.importAsset(_project, File(path), AssetType.image);
+      final id = uniqueLayerId(withAsset, 'image');
+      final layer = ImageLayer(
+        id: id,
+        startUs: 0,
+        endUs: withAsset.durationUs,
+        z: nextZ(withAsset),
+        assetId: asset.id,
+        fit: ImageFit.contain,
+        transform: const Transform2D(scale: AnimatedValue(0.6)),
+      );
+      _apply(addLayer(withAsset, layer));
+      _selectedId = id;
+      return const ImportOutcome.ok();
+    } finally {
+      _importing = false;
+      _notify();
+    }
+  }
+
+  void deleteSelected() {
+    final id = selectedId;
+    if (id == null) return;
+    _apply(_dropUnreferenced(removeLayer(_project, id)));
+    _selectedId = null;
+    _notify();
+  }
+
+  void duplicateSelected() {
+    final id = selectedId;
+    if (id == null || _project.layers.length >= maxLayers) return;
+    final newId = uniqueLayerId(_project, id);
+    if (edit((p) => duplicateLayer(p, id, newId: newId))) select(newId);
+  }
+
+  bool splitSelectedAtPlayhead() {
+    final id = selectedId;
+    if (id == null || _project.layers.length >= maxLayers) return false;
+    return edit((p) => splitLayer(p, id, _playheadUs));
+  }
+
+  void moveSelectedInStack(int direction) {
+    final id = selectedId;
+    if (id != null) edit((p) => moveLayerInStack(p, id, direction));
+  }
+
+  void setSelectedProperty(TransformProperty prop, double value, {String? group}) {
+    final id = selectedId;
+    if (id != null) edit((p) => setLayerProperty(p, id, prop, _playheadUs, value), group: group);
+  }
+
+  void toggleSelectedKey(TransformProperty prop) {
+    final id = selectedId;
+    if (id != null) edit((p) => toggleKeyframe(p, id, prop, _playheadUs));
+  }
+
+  void clearSelectedAnimation(TransformProperty prop) {
+    final id = selectedId;
+    if (id != null) edit((p) => clearAnimation(p, id, prop, _playheadUs));
+  }
+
+  void setSelectedKeyEasing(Easing easing) {
+    final id = selectedId;
+    if (id != null) edit((p) => setKeyEasing(p, id, _playheadUs, easing));
+  }
+
+  void updateSelectedText(String text) {
+    final l = selectedLayer;
+    if (l is! TextLayer) return;
+    final t = text.length > maxTextLength ? text.substring(0, maxTextLength) : text;
+    if (l.id == titleLayerId) {
+      setTitle(t);
+      return;
+    }
+    if (l.id == artistLayerId) {
+      setArtist(t);
+      return;
+    }
+    edit((p) => replaceLayer(p, l.copyWith(text: t)), group: 'text-${l.id}');
+  }
+
+  void updateSelectedStyle(TextAppearance Function(TextAppearance s) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is TextLayer) edit((p) => replaceLayer(p, l.copyWith(style: change(l.style))), group: group);
+  }
+
+  void updateSelectedShape(ShapeLayer Function(ShapeLayer s) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is ShapeLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+  }
+
+  void setSelectedFit(ImageFit fit) {
+    final l = selectedLayer;
+    if (l is ImageLayer && l.fit != fit) edit((p) => replaceLayer(p, l.copyWith(fit: fit)));
+  }
+
+  void moveLayerTo(String id, int startUs) => edit((p) => moveLayer(p, id, startUs), group: 'move-$id');
+
+  void trimLayerStartTo(String id, int startUs) => edit((p) => trimLayerStart(p, id, startUs), group: 'trim-$id');
+
+  void trimLayerEndTo(String id, int endUs) => edit((p) => trimLayerEnd(p, id, endUs), group: 'trim-$id');
 
   Future<void> flush() async {
     _saveTimer?.cancel();
     _saveTimer = null;
     await _save();
   }
-
-  Project _withDuration(Project p, int durationUs) => p.copyWith(
-        durationUs: durationUs,
-        layers: <Layer>[
-          for (final l in p.layers)
-            switch (l) {
-              final ImageLayer i => i.copyWith(startUs: 0, endUs: durationUs),
-              final TextLayer t => t.copyWith(startUs: 0, endUs: durationUs),
-              final UnknownLayer u => u,
-            },
-        ],
-      );
 
   Project _withTitle(Project p, String text) {
     final hasLayer = p.layers.any((l) => l.id == titleLayerId && l is TextLayer);
@@ -253,9 +470,16 @@ class EditorModel extends ChangeNotifier {
     return dot > 0 ? name.substring(0, dot) : name;
   }
 
-  void _apply(Project p) {
+  void _apply(Project p, {String? group}) {
     _project = p;
+    _history.push(p, group: group);
+    final maxPlayhead = math.max(0, p.durationUs - minLayerDurationUs(p));
+    if (_playheadUs > maxPlayhead) _playheadUs = maxPlayhead;
     _notify();
+    _scheduleSave();
+  }
+
+  void _scheduleSave() {
     _saveTimer?.cancel();
     _saveTimer = Timer(saveDelay, () {
       _saveTimer = null;
@@ -293,6 +517,7 @@ class EditorModel extends ChangeNotifier {
       final saved = await store.save(snapshot);
       if (identical(_project, snapshot)) {
         _project = saved;
+        if (identical(_history.current, snapshot)) _history.replaceCurrent(saved);
       } else {
         _saveAgain = true;
       }

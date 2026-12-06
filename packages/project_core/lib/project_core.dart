@@ -8,6 +8,7 @@ export 'src/names.dart';
 export 'src/package.dart';
 export 'src/sha256.dart';
 export 'src/store.dart';
+export 'src/templates.dart';
 export 'src/text_style.dart';
 export 'src/time.dart';
 export 'src/timeline.dart';

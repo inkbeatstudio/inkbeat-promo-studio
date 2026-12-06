@@ -204,6 +204,78 @@ class TextLayer extends Layer {
   int get hashCode => Object.hash(id, startUs, endUs, z, text, transform, style);
 }
 
+enum ShapeKind { rectangle, ellipse }
+
+class ShapeLayer extends Layer {
+  const ShapeLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    this.kind = ShapeKind.rectangle,
+    this.width = 1,
+    this.height = 1,
+    this.radius = 0,
+    this.color = 0xFF101216,
+    this.color2,
+    this.transform = Transform2D.centered,
+  });
+
+  final ShapeKind kind;
+  final double width;
+  final double height;
+  final double radius;
+  final int color;
+  final int? color2;
+  final Transform2D transform;
+
+  ShapeLayer copyWith({
+    String? id,
+    int? startUs,
+    int? endUs,
+    int? z,
+    ShapeKind? kind,
+    double? width,
+    double? height,
+    double? radius,
+    int? color,
+    int? color2,
+    bool clearColor2 = false,
+    Transform2D? transform,
+  }) =>
+      ShapeLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        kind: kind ?? this.kind,
+        width: width ?? this.width,
+        height: height ?? this.height,
+        radius: radius ?? this.radius,
+        color: color ?? this.color,
+        color2: clearColor2 ? null : (color2 ?? this.color2),
+        transform: transform ?? this.transform,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShapeLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.kind == kind &&
+      other.width == width &&
+      other.height == height &&
+      other.radius == radius &&
+      other.color == color &&
+      other.color2 == color2 &&
+      other.transform == transform;
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, kind, width, height, radius, color, color2, transform);
+}
+
 class UnknownLayer extends Layer {
   const UnknownLayer({
     required super.id,
@@ -391,6 +463,12 @@ class Project {
           if (t.text.length > maxTextLength) errors.add('layers.${t.id}.text: too long');
           errors.addAll(t.transform.validate('layers.${t.id}.transform', t.durationUs));
           errors.addAll(t.style.validate('layers.${t.id}.style'));
+        case final ShapeLayer sh:
+          if (sh.width.isNaN || sh.width <= 0 || sh.width > 3 || sh.height.isNaN || sh.height <= 0 || sh.height > 3) {
+            errors.add('layers.${sh.id}: width and height must be 0..3');
+          }
+          if (sh.radius.isNaN || sh.radius < 0 || sh.radius > 0.5) errors.add('layers.${sh.id}.radius: must be 0..0.5');
+          errors.addAll(sh.transform.validate('layers.${sh.id}.transform', sh.durationUs));
         case UnknownLayer():
           break;
       }

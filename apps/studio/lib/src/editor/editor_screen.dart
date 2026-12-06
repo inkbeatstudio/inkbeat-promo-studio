@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:project_core/project_core.dart';
+import 'package:flutter/services.dart';
+import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
 import '../export/exporter.dart';
 import '../folders.dart';
@@ -13,7 +16,10 @@ import '../strings.dart';
 import '../theme.dart';
 import 'editor_model.dart';
 import 'export_dialog.dart';
+import 'layer_panel.dart';
 import 'preview_player.dart';
+import 'template_gallery.dart';
+import 'timeline_view.dart';
 import 'waveform_view.dart';
 
 const List<String> audioExtensions = <String>['mp3', 'wav', 'm4a', 'aac', 'flac', 'wma'];
@@ -31,14 +37,19 @@ class EditorScreen extends StatefulWidget {
 class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderStateMixin {
   final PreviewPlayer _player = PreviewPlayer();
   final TextEditingController _title = TextEditingController();
+  final TextEditingController _artist = TextEditingController();
+  final FocusNode _titleFocus = FocusNode();
+  final FocusNode _artistFocus = FocusNode();
+  final FocusNode _keys = FocusNode(debugLabel: 'editorKeys');
   late final Ticker _ticker;
   SceneImages _images = SceneImages(<String, ui.Image>{});
   String? _imagesKey;
   ExportPreset _preset = ExportPreset.vertical1080;
   bool _playing = false;
   bool _preparingPlayback = false;
-  int? _playheadUs;
   String _fragmentKey = '';
+  double _pps = 60;
+  bool _zoomTouched = false;
 
   EditorModel get model => widget.model;
 
@@ -47,6 +58,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     super.initState();
     _ticker = createTicker(_tick);
     _title.text = model.titleText;
+    _artist.text = model.artistText;
     _fragmentKey = _currentFragmentKey();
     model.addListener(_onModel);
     model.loadWaveform();
@@ -59,11 +71,20 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _ticker.dispose();
     _player.dispose();
     _title.dispose();
+    _artist.dispose();
+    _titleFocus.dispose();
+    _artistFocus.dispose();
+    _keys.dispose();
     _images.dispose();
     super.dispose();
   }
 
   String _currentFragmentKey() => '${model.audioPath}|${model.startUs}|${model.fragmentUs}';
+
+  void _syncFields() {
+    if (!_titleFocus.hasFocus && _title.text != model.titleText) _title.text = model.titleText;
+    if (!_artistFocus.hasFocus && _artist.text != model.artistText) _artist.text = model.artistText;
+  }
 
   void _onModel() {
     final key = _currentFragmentKey();
@@ -71,13 +92,21 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _fragmentKey = key;
       _stopPlayback();
     }
+    _syncFields();
     _reloadImages();
     if (mounted) setState(() {});
   }
 
+  String _imageKey() {
+    final ids = <String>{
+      for (final l in model.project.layers.whereType<ImageLayer>()) l.assetId,
+    }.toList()
+      ..sort();
+    return ids.join('|');
+  }
+
   Future<void> _reloadImages() async {
-    final cover = model.coverAsset;
-    final key = cover?.id;
+    final key = _imageKey();
     if (key == _imagesKey) return;
     _imagesKey = key;
     final project = model.project;
@@ -98,21 +127,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   void _tick(Duration _) {
     final pos = _player.positionUs;
     final playing = _player.isPlaying;
-    setState(() {
-      _playheadUs = pos;
-      if (!playing) {
-        _playing = false;
-        _playheadUs = null;
-      }
-    });
-    if (!playing) _ticker.stop();
+    if (pos != null) model.seek(pos);
+    if (!playing) {
+      _ticker.stop();
+      setState(() => _playing = false);
+    }
   }
 
   void _stopPlayback() {
     _player.stop();
     if (_ticker.isActive) _ticker.stop();
     _playing = false;
-    _playheadUs = null;
   }
 
   Future<void> _togglePlay() async {
@@ -124,19 +149,93 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final audio = model.project.audio;
     if (path == null || audio == null) return;
     setState(() => _preparingPlayback = true);
+    var from = model.playheadUs;
+    if (from >= model.fragmentUs - minLayerDurationUs(model.project)) from = 0;
     try {
-      await _player.play(path: path, startUs: audio.sourceStartUs, durationUs: model.fragmentUs, gain: audio.gain);
+      await _player.play(
+        path: path,
+        startUs: audio.sourceStartUs,
+        durationUs: model.fragmentUs,
+        gain: audio.gain,
+        fromUs: from,
+      );
       if (!mounted) return;
-      setState(() {
-        _playing = true;
-        _playheadUs = 0;
-      });
+      model.seek(from);
+      setState(() => _playing = true);
       if (!_ticker.isActive) _ticker.start();
     } on MediaException {
       if (mounted) _snack(S.of(context).playbackUnavailable);
     } finally {
       if (mounted) setState(() => _preparingPlayback = false);
     }
+  }
+
+  bool get _editingText {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    return ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (_editingText) return KeyEventResult.ignored;
+    final ctrl = HardwareKeyboard.instance.isControlPressed;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final k = e.logicalKey;
+    if (ctrl && k == LogicalKeyboardKey.keyZ) {
+      shift ? model.redo() : model.undo();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyY) {
+      model.redo();
+      return KeyEventResult.handled;
+    }
+    if (ctrl && k == LogicalKeyboardKey.keyD) {
+      model.duplicateSelected();
+      return KeyEventResult.handled;
+    }
+    if (e is KeyRepeatEvent) return KeyEventResult.ignored;
+    if (k == LogicalKeyboardKey.space) {
+      unawaited(_togglePlay());
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.delete || k == LogicalKeyboardKey.backspace) {
+      if (model.selectedId == null) return KeyEventResult.ignored;
+      model.deleteSelected();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.keyS && !ctrl) {
+      model.splitSelectedAtPlayhead();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.escape) {
+      model.select(null);
+      return KeyEventResult.handled;
+    }
+    final step = microsPerSecond ~/ (shift ? 1 : 30);
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      model.seek(model.playheadUs - step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      model.seek(model.playheadUs + step);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _seek(int us) {
+    if (_playing) setState(_stopPlayback);
+    model.seek(us);
+  }
+
+  Future<void> _addImageLayer() async {
+    final s = S.of(context);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.addImage, extensions: imageExtensions)]);
+    if (file == null || !mounted) return;
+    final outcome = await model.addImageLayer(file.path);
+    if (!mounted) return;
+    if (!outcome.isOk) _snack(model.project.layers.length >= maxLayers ? s.layerLimit : s.coverUnreadable);
   }
 
   void _snack(String text) {
@@ -154,7 +253,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _snack(outcome.problem == ImportProblem.tooShort ? s.audioTooShort(outcome.detail ?? '') : s.audioUnreadable);
       return;
     }
-    if (_title.text != model.titleText) _title.text = model.titleText;
+    _syncFields();
   }
 
   Future<void> _importCover() async {
@@ -253,71 +352,216 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final preview = _Preview(
       project: model.project,
       images: _images,
-      playheadUs: _playheadUs,
+      playheadUs: model.playheadUs,
+      selectedId: model.selectedId,
+      onSelect: (id) {
+        model.select(id);
+        _keys.requestFocus();
+      },
+      onMoveSelected: (x, y) {
+        model.setSelectedProperty(TransformProperty.x, x, group: 'drag-x');
+        model.setSelectedProperty(TransformProperty.y, y, group: 'drag-x');
+      },
+      onDragEnd: model.endGroup,
+      selectionColor: c.accent,
     );
     final panel = <Widget>[
+      _section(context, s.templates, _templateSection(context)),
       _section(context, s.audio, _audioSection(context)),
-      _section(context, s.cover, _coverSection(context)),
       _section(context, s.title, _titleSection(context)),
+      _section(context, s.cover, _coverSection(context)),
+      _section(context, s.layers, LayerPanel(model: model)),
       _section(context, s.export, _exportSection(context)),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.l),
-            child: Center(
-              child: Text(
-                saveLabel,
-                key: const Key('saveState'),
-                style: t.labelLarge?.copyWith(color: model.saveState == SaveState.failed ? c.danger : c.muted),
+    return Focus(
+      focusNode: _keys,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: <Widget>[
+            IconButton(
+              key: const Key('undoButton'),
+              tooltip: s.undo,
+              onPressed: model.canUndo ? model.undo : null,
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton(
+              key: const Key('redoButton'),
+              tooltip: s.redo,
+              onPressed: model.canRedo ? model.redo : null,
+              icon: const Icon(Icons.redo),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              child: Center(
+                child: Text(
+                  saveLabel,
+                  key: const Key('saveState'),
+                  style: t.labelLarge?.copyWith(color: model.saveState == SaveState.failed ? c.danger : c.muted),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 1000) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.l),
-                      child: Column(
-                        children: <Widget>[
-                          Expanded(child: preview),
-                          const SizedBox(height: Space.m),
-                          _transport(context),
-                        ],
+          ],
+        ),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 1100) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(Space.l),
+                        child: Column(
+                          children: <Widget>[
+                            Expanded(child: preview),
+                            const SizedBox(height: Space.m),
+                            _transport(context),
+                            const SizedBox(height: Space.m),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: math.max(160.0, constraints.maxHeight * 0.36)),
+                              child: SingleChildScrollView(child: _timelineCard(context)),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(
-                    width: 460,
-                    child: ListView(key: const Key('editorScroll'), padding: const EdgeInsets.all(Space.l), children: panel),
-                  ),
+                    SizedBox(
+                      width: 440,
+                      child: ListView(key: const Key('editorScroll'), padding: const EdgeInsets.all(Space.l), children: panel),
+                    ),
+                  ],
+                );
+              }
+              return ListView(
+                key: const Key('editorScroll'),
+                padding: const EdgeInsets.all(Space.l),
+                children: <Widget>[
+                  SizedBox(height: 420, child: preview),
+                  const SizedBox(height: Space.m),
+                  _transport(context),
+                  const SizedBox(height: Space.m),
+                  _timelineCard(context),
+                  const SizedBox(height: Space.l),
+                  ...panel,
                 ],
               );
-            }
-            return ListView(
-              key: const Key('editorScroll'),
-              padding: const EdgeInsets.all(Space.l),
-              children: <Widget>[
-                SizedBox(height: 420, child: preview),
-                const SizedBox(height: Space.m),
-                _transport(context),
-                const SizedBox(height: Space.l),
-                ...panel,
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _timelineCard(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    final atLimit = model.project.layers.length >= maxLayers;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.m),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final timelineWidth = math.max(100.0, constraints.maxWidth - TimelineView.labelWidth - 24);
+          final fit = timelineWidth / math.max(1.0, model.fragmentUs / microsPerSecond);
+          final pps = _zoomTouched ? _pps : fit.clamp(4.0, 400.0);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Wrap(
+                spacing: Space.s,
+                runSpacing: Space.s,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(s.timeline, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  OutlinedButton.icon(
+                    key: const Key('addTextLayer'),
+                    onPressed: atLimit ? null : () => model.addTextLayer(s.newTextDefault),
+                    icon: const Icon(Icons.title),
+                    label: Text(s.addText),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('addShapeLayer'),
+                    onPressed: atLimit ? null : model.addShapeLayer,
+                    icon: const Icon(Icons.crop_square),
+                    label: Text(s.addShape),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('addImageLayer'),
+                    onPressed: atLimit || model.importing ? null : _addImageLayer,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(s.addImage),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s),
+              Row(
+                children: <Widget>[
+                  Icon(Icons.zoom_out, color: c.muted, size: 18),
+                  Expanded(
+                    child: Slider(
+                      key: const Key('timelineZoom'),
+                      value: pps.clamp(4.0, 400.0),
+                      min: 4,
+                      max: 400,
+                      semanticFormatterCallback: (v) => '${s.zoom} ${v.round()}',
+                      onChanged: (v) => setState(() {
+                        _zoomTouched = true;
+                        _pps = v;
+                      }),
+                    ),
+                  ),
+                  Icon(Icons.zoom_in, color: c.muted, size: 18),
+                  TextButton(
+                    onPressed: () => setState(() => _zoomTouched = false),
+                    child: Text(s.zoomFit),
+                  ),
+                ],
+              ),
+              TimelineView(
+                key: const Key('timeline'),
+                project: model.project,
+                selectedId: model.selectedId,
+                playheadUs: model.playheadUs,
+                pixelsPerSecond: pps,
+                onSelect: (id) {
+                  model.select(id);
+                  _keys.requestFocus();
+                },
+                onSeek: _seek,
+                onMove: model.moveLayerTo,
+                onTrimStart: model.trimLayerStartTo,
+                onTrimEnd: model.trimLayerEndTo,
+                onDragEnd: model.endGroup,
+              ),
+              const SizedBox(height: Space.xs),
+              Text(s.timelineHint, style: TextStyle(color: c.muted, fontSize: 12)),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _templateSection(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(s.templatesHint, style: TextStyle(color: c.muted)),
+        const SizedBox(height: Space.m),
+        TemplateGallery(
+          project: model.project,
+          images: _images,
+          selectedId: model.templateId,
+          label: s.teaserLabel,
+          onApply: (id) => model.applyTemplateById(id, label: s.teaserLabel),
+        ),
+      ],
     );
   }
 
@@ -345,13 +589,18 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final s = S.of(context);
     final c = InkBeatThemeColors.of(context);
     final canPlay = model.project.audio != null && model.waveform != null && !_preparingPlayback;
-    final pos = _playheadUs ?? 0;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: Space.l,
       runSpacing: Space.s,
       children: <Widget>[
+        IconButton(
+          key: const Key('toStart'),
+          tooltip: '0:00',
+          onPressed: () => _seek(0),
+          icon: const Icon(Icons.skip_previous),
+        ),
         FilledButton.tonalIcon(
           key: const Key('playButton'),
           onPressed: canPlay ? _togglePlay : null,
@@ -361,7 +610,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           label: Text(_playing ? s.pause : s.play),
         ),
         Text(
-          '${formatTimecode(pos)} / ${formatTimecode(model.fragmentUs)}',
+          '${formatTimecode(model.playheadUs)} / ${formatTimecode(model.fragmentUs)}',
+          key: const Key('playheadTime'),
           style: TextStyle(color: c.muted, fontFeatures: const <ui.FontFeature>[ui.FontFeature.tabularFigures()]),
         ),
       ],
@@ -451,7 +701,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           data: wf,
           startUs: model.startUs,
           lengthUs: model.fragmentUs,
-          playheadUs: _playheadUs == null ? null : model.startUs + _playheadUs!,
+          playheadUs: _playing ? model.startUs + model.playheadUs : null,
           onSeekStart: model.setStartUs,
           barColor: c.muted,
           selectionColor: c.accent.withAlpha(56),
@@ -517,12 +767,26 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   Widget _titleSection(BuildContext context) {
     final s = S.of(context);
-    return TextField(
-      key: const Key('titleField'),
-      controller: _title,
-      maxLength: maxTextLength,
-      decoration: InputDecoration(labelText: s.title, hintText: s.titleHint),
-      onChanged: model.setTitle,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          key: const Key('titleField'),
+          controller: _title,
+          focusNode: _titleFocus,
+          maxLength: maxTextLength,
+          decoration: InputDecoration(labelText: s.title, hintText: s.titleHint),
+          onChanged: model.setTitle,
+        ),
+        TextField(
+          key: const Key('artistField'),
+          controller: _artist,
+          focusNode: _artistFocus,
+          maxLength: maxTextLength,
+          decoration: InputDecoration(labelText: s.artist, hintText: s.artistHint),
+          onChanged: model.setArtist,
+        ),
+      ],
     );
   }
 
@@ -560,42 +824,121 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   }
 }
 
-class _Preview extends StatelessWidget {
-  const _Preview({required this.project, required this.images, required this.playheadUs});
+class _Preview extends StatefulWidget {
+  const _Preview({
+    required this.project,
+    required this.images,
+    required this.playheadUs,
+    required this.selectedId,
+    required this.onSelect,
+    required this.onMoveSelected,
+    required this.onDragEnd,
+    required this.selectionColor,
+  });
 
   final Project project;
   final SceneImages images;
-  final int? playheadUs;
+  final int playheadUs;
+  final String? selectedId;
+  final ValueChanged<String?> onSelect;
+  final void Function(double x, double y) onMoveSelected;
+  final VoidCallback onDragEnd;
+  final Color selectionColor;
+
+  @override
+  State<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<_Preview> {
+  Offset? _dragStart;
+  double _startX = 0;
+  double _startY = 0;
 
   @override
   Widget build(BuildContext context) {
-    final frame = project.canvas.fps.frameAtUs(playheadUs ?? 0);
+    final frame = widget.project.canvas.fps.frameAtUs(widget.playheadUs);
+    final timeUs = widget.project.canvas.fps.frameStartUs(frame);
     return Center(
       child: AspectRatio(
-        aspectRatio: project.canvas.width / project.canvas.height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: CustomPaint(
-            key: const Key('preview'),
-            painter: _PreviewPainter(project, frame, images),
-          ),
-        ),
+        aspectRatio: widget.project.canvas.width / widget.project.canvas.height,
+        child: LayoutBuilder(builder: (context, constraints) {
+          final size = constraints.biggest;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (e) => widget.onSelect(hitTestLayer(size, widget.project, timeUs, e.localPosition, widget.images)),
+            onPanStart: (e) {
+              final id = widget.selectedId;
+              final hit = hitTestLayer(size, widget.project, timeUs, e.localPosition, widget.images);
+              final target = hit ?? id;
+              if (target == null) return;
+              if (target != id) widget.onSelect(target);
+              final l = findLayer(widget.project, target);
+              final tr = l == null ? null : transformOf(l);
+              if (l == null || tr == null) return;
+              final r = tr.at((timeUs - l.startUs).clamp(0, l.durationUs));
+              _dragStart = e.localPosition;
+              _startX = r.x;
+              _startY = r.y;
+            },
+            onPanUpdate: (e) {
+              final start = _dragStart;
+              if (start == null || size.width <= 0 || size.height <= 0) return;
+              final d = e.localPosition - start;
+              widget.onMoveSelected(
+                (_startX + d.dx / size.width).clamp(-0.5, 1.5),
+                (_startY + d.dy / size.height).clamp(-0.5, 1.5),
+              );
+            },
+            onPanEnd: (_) {
+              _dragStart = null;
+              widget.onDragEnd();
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CustomPaint(
+                key: const Key('preview'),
+                painter: _PreviewPainter(widget.project, frame, widget.images, widget.selectedId, widget.selectionColor),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
 }
 
 class _PreviewPainter extends CustomPainter {
-  _PreviewPainter(this.project, this.frame, this.images);
+  _PreviewPainter(this.project, this.frame, this.images, this.selectedId, this.selectionColor);
 
   final Project project;
   final int frame;
   final SceneImages images;
+  final String? selectedId;
+  final Color selectionColor;
 
   @override
-  void paint(Canvas canvas, Size size) => paintFrame(canvas, size, project, frame, images);
+  void paint(Canvas canvas, Size size) {
+    paintFrame(canvas, size, project, frame, images);
+    final id = selectedId;
+    if (id == null) return;
+    final l = findLayer(project, id);
+    if (l == null) return;
+    final r = layerBounds(size, l, project.canvas.fps.frameStartUs(frame), images);
+    if (r == null) return;
+    canvas.drawRect(
+      r.deflate(1),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = selectionColor,
+    );
+  }
 
   @override
   bool shouldRepaint(_PreviewPainter old) =>
-      !identical(old.project, project) || old.frame != frame || !identical(old.images, images);
+      !identical(old.project, project) ||
+      old.frame != frame ||
+      !identical(old.images, images) ||
+      old.selectedId != selectedId ||
+      old.selectionColor != selectionColor;
 }

@@ -28,12 +28,14 @@ Layer _require(Project p, String id) {
 Transform2D? transformOf(Layer l) => switch (l) {
       final ImageLayer i => i.transform,
       final TextLayer t => t.transform,
+      final ShapeLayer sh => sh.transform,
       UnknownLayer() => null,
     };
 
 Layer copyLayer(Layer l, {String? id, int? startUs, int? endUs, int? z, Transform2D? transform}) => switch (l) {
       final ImageLayer i => i.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final TextLayer t => t.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
+      final ShapeLayer sh => sh.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final UnknownLayer u => u.copyWith(id: id, startUs: startUs, endUs: endUs, z: z),
     };
 
@@ -217,6 +219,59 @@ Project setProjectDuration(Project p, int durationUs) {
       layers.add(copyLayer(l, startUs: start, endUs: d, transform: tr));
     } else if (l.endUs > d) {
       layers.add(copyLayer(l, endUs: d, transform: transformOf(l)?.shifted(0, durationUs: d - l.startUs)));
+    } else {
+      layers.add(l);
+    }
+  }
+  return p.copyWith(durationUs: d, layers: List<Layer>.unmodifiable(layers));
+}
+
+Easing? keyEasingAt(Project p, String id, int timeUs) {
+  final l = findLayer(p, id);
+  final tr = l == null ? null : transformOf(l);
+  if (l == null || tr == null) return null;
+  final local = timeUs - l.startUs;
+  for (final prop in TransformProperty.values) {
+    for (final k in tr.property(prop).keys) {
+      if (k.timeUs == local) return k.easing;
+    }
+  }
+  return null;
+}
+
+Project setKeyEasing(Project p, String id, int timeUs, Easing easing) {
+  final l = _require(p, id);
+  final tr = transformOf(l);
+  if (tr == null) throw TimelineException('layer $id has no transform');
+  final local = timeUs - l.startUs;
+  final next = tr.map((_, v) {
+    if (!v.keys.any((k) => k.timeUs == local)) return v;
+    return AnimatedValue(v.value, List<Keyframe>.unmodifiable(<Keyframe>[
+      for (final k in v.keys) k.timeUs == local ? k.copyWith(easing: easing) : k,
+    ]));
+  });
+  return replaceLayer(p, copyLayer(l, transform: next));
+}
+
+Project stretchToDuration(Project p, int durationUs) {
+  final old = p.durationUs;
+  final min = minLayerDurationUs(p);
+  final d = durationUs < min ? min : durationUs;
+  final layers = <Layer>[];
+  for (final l in p.layers) {
+    final tr = transformOf(l);
+    if (l.startUs == 0 && l.endUs == old) {
+      final moved = tr?.map((_, v) => v.keys.isEmpty
+          ? v
+          : AnimatedValue(v.value, List<Keyframe>.unmodifiable(<Keyframe>[
+              for (final k in v.keys) k.timeUs == old ? k.copyWith(timeUs: d) : k,
+            ])));
+      layers.add(copyLayer(l, endUs: d, transform: moved?.shifted(0, durationUs: d)));
+    } else if (l.startUs >= d - min) {
+      final start = d - min < 0 ? 0 : d - min;
+      layers.add(copyLayer(l, startUs: start, endUs: d, transform: tr?.shifted(0, durationUs: d - start)));
+    } else if (l.endUs > d) {
+      layers.add(copyLayer(l, endUs: d, transform: tr?.shifted(0, durationUs: d - l.startUs)));
     } else {
       layers.add(l);
     }

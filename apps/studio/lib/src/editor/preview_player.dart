@@ -1,5 +1,7 @@
 import 'dart:isolate';
 
+import 'package:project_core/project_core.dart' show sampleIndexAtUs;
+
 import '../media/audio_pipeline.dart';
 import '../media/native_media.dart';
 import '../media/waveform.dart';
@@ -21,7 +23,7 @@ class PreviewPlayer {
     return us > _durationUs ? _durationUs : us;
   }
 
-  Future<void> play({required String path, required int startUs, required int durationUs, required double gain}) async {
+  Future<void> play({required String path, required int startUs, required int durationUs, required double gain, int fromUs = 0}) async {
     final key = '$path|$startUs|$durationUs|$gain';
     if (_key != key || _player == null) {
       stop();
@@ -33,7 +35,8 @@ class PreviewPlayer {
       _key = key;
       _durationUs = durationUs;
     }
-    _player!.play(0);
+    final from = fromUs.clamp(0, durationUs);
+    _player!.play(sampleIndexAtUs(from, exportSampleRate));
   }
 
   void stop() => _player?.stop();

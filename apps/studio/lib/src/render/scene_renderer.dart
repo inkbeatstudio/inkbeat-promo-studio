@@ -82,6 +82,8 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
         if (image != null) _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)));
       case final TextLayer l:
         paintTextLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
+      case final ShapeLayer l:
+        paintShapeLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
       case final UnknownLayer l:
         if (l.type == syncFlashLayerType && syncFlashActive(project, l, frame)) {
           canvas.drawRect(full, Paint()..color = const Color(0xFFFFFFFF));
@@ -125,6 +127,44 @@ void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, R
   canvas.restore();
 }
 
+void paintShapeLayer(ui.Canvas canvas, ui.Size size, ShapeLayer layer, ResolvedTransform t) {
+  final opacity = t.opacity.clamp(0.0, 1.0);
+  if (opacity <= 0) return;
+  final w = layer.width * size.width;
+  final h = layer.height * size.height;
+  final cx = t.x * size.width;
+  final cy = t.y * size.height;
+  final rect = Rect.fromCenter(center: Offset(cx, cy), width: w, height: h);
+  final paint = Paint()..isAntiAlias = true;
+  final c2 = layer.color2;
+  if (c2 == null) {
+    paint.color = Color(layer.color).withValues(alpha: Color(layer.color).a * opacity);
+  } else {
+    paint.shader = ui.Gradient.linear(
+      rect.topCenter,
+      rect.bottomCenter,
+      <Color>[
+        Color(layer.color).withValues(alpha: Color(layer.color).a * opacity),
+        Color(c2).withValues(alpha: Color(c2).a * opacity),
+      ],
+    );
+  }
+  canvas.save();
+  _applyTransform(canvas, Offset(cx, cy), t);
+  switch (layer.kind) {
+    case ShapeKind.rectangle:
+      final r = layer.radius * math.min(w, h);
+      if (r <= 0) {
+        canvas.drawRect(rect, paint);
+      } else {
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)), paint);
+      }
+    case ShapeKind.ellipse:
+      canvas.drawOval(rect, paint);
+  }
+  canvas.restore();
+}
+
 TextAlign _align(TextAlignment a) => switch (a) {
       TextAlignment.left => TextAlign.left,
       TextAlignment.center => TextAlign.center,
@@ -157,12 +197,25 @@ TextStyle textStyleFor(TextAppearance a, double frameHeight, {Paint? foreground,
   );
 }
 
-void paintTextLayer(ui.Canvas canvas, ui.Size size, TextLayer layer, ResolvedTransform t) {
+class TextLayout {
+  TextLayout(this.fill, this.stroke, this.panel, this.origin, this.fontSize);
+
+  final TextPainter fill;
+  final TextPainter? stroke;
+  final Rect panel;
+  final Offset origin;
+  final double fontSize;
+
+  void dispose() {
+    fill.dispose();
+    stroke?.dispose();
+  }
+}
+
+TextLayout? layoutTextLayer(ui.Size size, TextLayer layer, ResolvedTransform t) {
   final a = layer.style;
   final raw = layer.text.trim();
-  if (raw.isEmpty) return;
-  final opacity = t.opacity.clamp(0.0, 1.0);
-  if (opacity <= 0) return;
+  if (raw.isEmpty) return null;
   final text = a.uppercase ? raw.toUpperCase() : raw;
   final fontSize = a.size * size.height;
   TextPainter painterFor(TextStyle style) => TextPainter(
@@ -191,32 +244,87 @@ void paintTextLayer(ui.Canvas canvas, ui.Size size, TextLayer layer, ResolvedTra
   final padH = padV * 1.5;
   final panelW = fill.width + padH * 2;
   final panelH = fill.height + padV * 2;
-  final cx = t.x * size.width;
-  final cy = t.y * size.height;
-  var left = cx - panelW / 2;
-  var top = cy - panelH / 2;
+  var left = t.x * size.width - panelW / 2;
+  var top = t.y * size.height - panelH / 2;
   if (t.scale == 1 && t.rotation == 0) {
     left = left.clamp(0.0, math.max(0.0, size.width - panelW));
     top = top.clamp(0.0, math.max(0.0, size.height - panelH));
   }
-  final pivot = Offset(left + panelW / 2, top + panelH / 2);
+  return TextLayout(fill, strokePainter, Rect.fromLTWH(left, top, panelW, panelH), Offset(left + padH, top + padV), fontSize);
+}
+
+void paintTextLayer(ui.Canvas canvas, ui.Size size, TextLayer layer, ResolvedTransform t) {
+  final opacity = t.opacity.clamp(0.0, 1.0);
+  if (opacity <= 0) return;
+  final lay = layoutTextLayer(size, layer, t);
+  if (lay == null) return;
+  final box = layer.style.box;
+  final panel = lay.panel;
+  final fontSize = lay.fontSize;
   canvas.save();
-  _applyTransform(canvas, pivot, t);
+  _applyTransform(canvas, panel.center, t);
   if (opacity < 1) {
-    canvas.saveLayer(Rect.fromLTWH(left - fontSize, top - fontSize, panelW + fontSize * 2, panelH + fontSize * 2),
-        Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+    canvas.saveLayer(panel.inflate(fontSize), Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
   }
   if (box != null) {
-    final panel = RRect.fromRectAndRadius(Rect.fromLTWH(left, top, panelW, panelH), Radius.circular(box.radius * fontSize));
-    canvas.drawRRect(panel, Paint()..color = Color(box.color));
+    canvas.drawRRect(RRect.fromRectAndRadius(panel, Radius.circular(box.radius * fontSize)), Paint()..color = Color(box.color));
   }
-  final origin = Offset(left + padH, top + padV);
-  strokePainter?.paint(canvas, origin);
-  fill.paint(canvas, origin);
+  lay.stroke?.paint(canvas, lay.origin);
+  lay.fill.paint(canvas, lay.origin);
   if (opacity < 1) canvas.restore();
   canvas.restore();
-  fill.dispose();
-  strokePainter?.dispose();
+  lay.dispose();
+}
+
+Rect _scaled(Rect r, Offset pivot, double scale) => Rect.fromCenter(
+      center: pivot + (r.center - pivot) * scale,
+      width: r.width * scale,
+      height: r.height * scale,
+    );
+
+Rect? layerBounds(ui.Size size, Layer layer, int timeUs, SceneImages images) {
+  if (!layer.activeAt(timeUs)) return null;
+  final local = layer.localTime(timeUs);
+  switch (layer) {
+    case final ImageLayer l:
+      final image = images.byAssetId[l.assetId];
+      if (image == null) return null;
+      final t = l.transform.at(local);
+      final iw = image.width.toDouble();
+      final ih = image.height.toDouble();
+      final scale = l.fit == ImageFit.cover
+          ? math.max(size.width / iw, size.height / ih)
+          : math.min(size.width / iw, size.height / ih);
+      final c = Offset(t.x * size.width, t.y * size.height);
+      return _scaled(Rect.fromCenter(center: c, width: iw * scale, height: ih * scale), c, t.scale);
+    case final TextLayer l:
+      final t = l.transform.at(local);
+      final lay = layoutTextLayer(size, l, t);
+      if (lay == null) return null;
+      final r = _scaled(lay.panel, lay.panel.center, t.scale);
+      lay.dispose();
+      return r;
+    case final ShapeLayer l:
+      final t = l.transform.at(local);
+      final c = Offset(t.x * size.width, t.y * size.height);
+      return _scaled(Rect.fromCenter(center: c, width: l.width * size.width, height: l.height * size.height), c, t.scale);
+    case UnknownLayer():
+      return null;
+  }
+}
+
+String? hitTestLayer(ui.Size size, Project project, int timeUs, Offset point, SceneImages images) {
+  final layers = project.layersByZ.reversed;
+  for (final l in layers) {
+    final r = layerBounds(size, l, timeUs, images);
+    if (r == null) continue;
+    if (l is ImageLayer || (l is ShapeLayer && l.width >= 0.98 && l.height >= 0.98)) {
+      if (r.contains(point)) return l.id;
+      continue;
+    }
+    if (r.inflate(6).contains(point)) return l.id;
+  }
+  return null;
 }
 
 int _firstFrameAtOrAfter(FrameRate fps, int timeUs) {

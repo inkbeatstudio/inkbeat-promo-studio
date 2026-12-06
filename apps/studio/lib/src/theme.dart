@@ -94,6 +94,7 @@ ThemeData buildTheme(InkBeatColors c) {
   );
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
     colorScheme: scheme,
     scaffoldBackgroundColor: c.background,
     materialTapTargetSize: MaterialTapTargetSize.padded,

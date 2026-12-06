@@ -176,4 +176,89 @@ void main() {
     reopened.dispose();
     m.dispose();
   });
+
+  test('undo and redo restore earlier states and drags count as one step', () async {
+    final m = await newModel(title: 'a');
+    m.setTitle('b');
+    m.endGroup();
+    final id = m.addTextLayer('Hello');
+    expect(m.selectedId, id);
+    for (var i = 1; i <= 10; i++) {
+      m.setSelectedProperty(TransformProperty.x, 0.5 + i / 100, group: 'drag');
+    }
+    m.endGroup();
+    expect((m.selectedLayer! as TextLayer).x, closeTo(0.6, 1e-9));
+    m.undo();
+    expect((m.selectedLayer! as TextLayer).x, 0.5);
+    m.undo();
+    expect(findLayer(m.project, id), isNull);
+    m.undo();
+    expect(m.titleText, 'a');
+    expect(m.canUndo, isFalse);
+    m.redo();
+    m.redo();
+    expect(findLayer(m.project, id), isNotNull);
+    await m.flush();
+    final loaded = (await m.store.load(m.project.id)).project;
+    expect(findLayer(loaded, id), isNotNull);
+    m.dispose();
+  });
+
+  test('templates, layers, keyframes and splitting through the model', () async {
+    final m = await newModel(title: 'Ніч');
+    await m.importAudio(fakes.writeFile('a.wav', 100).path);
+    await m.importCover(fakes.writeFile('c.png', 300).path);
+    m.setArtist('InkBeat');
+    m.applyTemplateById('cinematic', label: 'Новий трек');
+    expect(m.templateId, 'cinematic');
+    expect(m.project.validate(), isEmpty);
+    expect(m.titleText, 'Ніч');
+    expect(m.coverLayer, isNotNull);
+    expect(m.project.layers.whereType<TextLayer>().any((l) => l.id == artistLayerId && l.text == 'InkBeat'), isTrue);
+    m.setArtist('Ink Beat');
+    expect(m.project.layers.whereType<TextLayer>().firstWhere((l) => l.id == artistLayerId).text, 'Ink Beat');
+
+    final shape = m.addShapeLayer();
+    m.updateSelectedShape((x) => x.copyWith(kind: ShapeKind.ellipse, color: 0xFFFFD166));
+    expect((findLayer(m.project, shape)! as ShapeLayer).kind, ShapeKind.ellipse);
+    m.seek(2 * microsPerSecond);
+    m.toggleSelectedKey(TransformProperty.opacity);
+    m.seek(4 * microsPerSecond);
+    m.setSelectedProperty(TransformProperty.opacity, 0.2);
+    m.setSelectedKeyEasing(Easing.linear);
+    final sh = findLayer(m.project, shape)! as ShapeLayer;
+    expect(sh.transform.opacity.keys.length, 2);
+    expect(sh.transform.opacity.at(3 * microsPerSecond), closeTo(0.6, 1e-6));
+
+    m.seek(10 * microsPerSecond);
+    expect(m.splitSelectedAtPlayhead(), isTrue);
+    expect(m.project.layers.whereType<ShapeLayer>().where((l) => l.id.startsWith(shape)).length, 2);
+    m.duplicateSelected();
+    final count = m.project.layers.length;
+    m.deleteSelected();
+    expect(m.project.layers.length, count - 1);
+    m.select('title');
+    m.updateSelectedStyle((a) => a.copyWith(font: 'Oswald', uppercase: true));
+    expect((findLayer(m.project, 'title')! as TextLayer).style.font, 'Oswald');
+    m.moveLayerTo('title', 5 * microsPerSecond);
+    m.trimLayerEndTo('title', 20 * microsPerSecond);
+    expect(m.project.validate(), isEmpty);
+    await m.flush();
+    final loaded = (await m.store.load(m.project.id)).project;
+    expect(loaded.layers.length, m.project.layers.length);
+    m.dispose();
+  });
+
+  test('image layers can be added and are removed with their asset', () async {
+    final m = await newModel(title: 'x');
+    final r = await m.addImageLayer(fakes.writeFile('logo.png', 200).path);
+    expect(r.isOk, isTrue);
+    final id = m.selectedId!;
+    expect(m.project.assets.where((a) => a.type == AssetType.image).length, 1);
+    m.deleteSelected();
+    expect(findLayer(m.project, id), isNull);
+    expect(m.project.assets, isEmpty);
+    await m.flush();
+    m.dispose();
+  });
 }

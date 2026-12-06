@@ -210,4 +210,102 @@ class S {
   String get openDownloadPage => _t('Відкрити сторінку завантаження', 'Open download page');
   String get installAndRestart => _t('Встановити і перезапустити', 'Install and restart');
   String get tryAgain => _t('Спробувати ще', 'Try again');
+
+  String get templates => _t('Шаблон', 'Template');
+  String get templatesHint => _t('Натисніть, щоб застосувати. Зміну можна скасувати (Ctrl+Z).',
+      'Tap to apply. You can undo it with Ctrl+Z.');
+  String get templateNeedsCover => _t('Найкраще виглядає з обкладинкою', 'Looks best with a cover image');
+  String get teaserLabel => _t('Новий трек', 'New single');
+  String templateName(String id) => switch (id) {
+        'minimal' => _t('Мінімал', 'Minimal'),
+        'coverZoom' => _t('Наближення', 'Cover zoom'),
+        'cinematic' => _t('Кіно', 'Cinematic'),
+        'poster' => _t('Постер', 'Poster'),
+        'split' => _t('Навпіл', 'Split'),
+        'retro' => _t('Ретро', 'Retro'),
+        'teaser' => _t('Тизер', 'Teaser'),
+        'polaroid' => _t('Полароїд', 'Polaroid'),
+        'boldType' => _t('Великий шрифт', 'Bold type'),
+        'bottomBar' => _t('Нижня плашка', 'Bottom bar'),
+        _ => id,
+      };
+
+  String get artist => _t('Виконавець', 'Artist');
+  String get artistHint => _t('Ім\'я або назва гурту', 'Name or band');
+  String get layers => _t('Шари', 'Layers');
+  String get timeline => _t('Таймлайн', 'Timeline');
+  String get addText => _t('Текст', 'Text');
+  String get addShape => _t('Фігура', 'Shape');
+  String get addImage => _t('Зображення', 'Image');
+  String get newTextDefault => _t('Новий текст', 'New text');
+  String get layerLimit => _t('Досягнуто ліміту шарів у проєкті.', 'The project has reached the layer limit.');
+  String get undo => _t('Скасувати (Ctrl+Z)', 'Undo (Ctrl+Z)');
+  String get redo => _t('Повторити (Ctrl+Y)', 'Redo (Ctrl+Y)');
+  String get zoom => _t('Масштаб таймлайну', 'Timeline zoom');
+  String get zoomFit => _t('Вмістити', 'Fit');
+  String get timelineHint => _t(
+      'Перетягуйте кліпи і їхні краї. Клік по шкалі переміщує курсор. Пробіл — відтворення, Delete — видалити шар, Ctrl+D — дублювати, S — розрізати.',
+      'Drag clips and their edges. Click the ruler to move the playhead. Space plays, Delete removes a layer, Ctrl+D duplicates, S splits.');
+
+  String get selectLayerHint => _t('Виберіть шар на таймлайні або в прев\'ю, щоб змінити його.',
+      'Select a layer on the timeline or in the preview to edit it.');
+  String layerTiming(String a, String b) => _t('На екрані з $a до $b', 'On screen from $a to $b');
+  String get duplicateLayer => _t('Дублювати шар (Ctrl+D)', 'Duplicate layer (Ctrl+D)');
+  String get splitAtPlayhead => _t('Розрізати за курсором (S)', 'Split at playhead (S)');
+  String get bringForward => _t('Вище', 'Bring forward');
+  String get sendBackward => _t('Нижче', 'Send backward');
+  String get deleteLayer => _t('Видалити шар (Delete)', 'Delete layer (Delete)');
+  String get motion => _t('Положення і рух', 'Position and motion');
+  String get motionHint => _t(
+      'Ромб додає ключовий кадр у позиції курсора. Коли є ключові кадри, повзунок змінює значення саме в цій точці.',
+      'The diamond adds a keyframe at the playhead. Once keyframes exist, the slider changes the value at that point.');
+  String get layerTextLabel => _t('Текст шару', 'Layer text');
+  String get font => _t('Шрифт', 'Font');
+  String weightLabel(int w) => switch (w) {
+        400 => _t('Звичайний', 'Regular'),
+        700 => _t('Жирний', 'Bold'),
+        900 => _t('Чорний', 'Black'),
+        _ => '$w',
+      };
+  String get italic => _t('Курсив', 'Italic');
+  String get uppercase => _t('ВЕЛИКІ', 'CAPS');
+  String get stroke => _t('Обведення', 'Outline');
+  String get shadow => _t('Тінь', 'Shadow');
+  String get textBox => _t('Підкладка', 'Background');
+  String get textSize => _t('Розмір', 'Size');
+  String get letterSpacing => _t('Інтервал', 'Spacing');
+  String get lineHeight => _t('Міжрядковий', 'Line height');
+  String get textWidth => _t('Ширина', 'Width');
+  String get textColor => _t('Колір тексту', 'Text color');
+  String get strokeColor => _t('Колір обведення', 'Outline color');
+  String get strokeWidth => _t('Товщина', 'Thickness');
+  String get boxColor => _t('Колір підкладки', 'Background color');
+  String get rectangle => _t('Прямокутник', 'Rectangle');
+  String get ellipse => _t('Еліпс', 'Ellipse');
+  String get shapeWidth => _t('Ширина', 'Width');
+  String get shapeHeight => _t('Висота', 'Height');
+  String get cornerRadius => _t('Заокруглення', 'Corners');
+  String get fillColor => _t('Колір', 'Color');
+  String get gradient => _t('Градієнт згори донизу', 'Top-to-bottom gradient');
+  String get gradientEnd => _t('Колір унизу', 'Bottom color');
+  String get posX => _t('По горизонталі', 'Horizontal');
+  String get posY => _t('По вертикалі', 'Vertical');
+  String get scale => _t('Масштаб', 'Scale');
+  String get rotation => _t('Поворот', 'Rotation');
+  String get opacity => _t('Прозорість', 'Opacity');
+  String get addKeyframe => _t('Додати ключовий кадр', 'Add keyframe');
+  String get removeKeyframe => _t('Прибрати ключовий кадр', 'Remove keyframe');
+  String get clearAnimation => _t('Прибрати анімацію', 'Remove animation');
+  String get keyEasing => _t('Перехід від цього ключового кадру', 'Transition from this keyframe');
+  String easingName(String n) => switch (n) {
+        'linear' => _t('Рівномірно', 'Linear'),
+        'easeIn' => _t('Розгін', 'Ease in'),
+        'easeOut' => _t('Гальмування', 'Ease out'),
+        'easeInOut' => _t('Плавно', 'Ease in and out'),
+        'hold' => _t('Стрибком', 'Hold'),
+        _ => n,
+      };
+  String get customColor => _t('Свій колір', 'Custom color');
+  String get colorFormatHint => _t('Формат #RRGGBB або #AARRGGBB', 'Format #RRGGBB or #AARRGGBB');
+  String get apply => _t('Застосувати', 'Apply');
 }

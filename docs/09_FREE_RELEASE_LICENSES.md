@@ -16,3 +16,5 @@ https://developer.apple.com/programs/
 https://support.google.com/googleplay/android-developer/
 https://docs.github.com/en/billing
 Only Flutter support/FAQ/deployment and FFmpeg license were checked in this planning turn; other URLs are verification targets, not verified current policies.
+
+Вбудовані шрифти (2026-12-06): Inter, Montserrat, Oswald, Playfair Display, Rubik, Unbounded, Lora, Caveat — SIL Open Font License 1.1, файли з npm-пакетів @expo-google-fonts (MIT для обгорток, OFL для шрифтів). Повні тексти ліцензій з рядками авторських прав — `apps/studio/assets/fonts/*/OFL.txt`, показуються в застосунку на сторінці ліцензій. Шрифти не змінювались, тому зарезервовані назви (Lora, Playfair Display) використовуються законно.
