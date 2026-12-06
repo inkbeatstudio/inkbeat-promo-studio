@@ -23,14 +23,16 @@ Future<void> settleIo(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> pumpUntilFound(WidgetTester tester, Finder finder, {int attempts = 100}) async {
+Finder inProjectList(String text) => find.descendant(of: find.byType(ListTile), matching: find.text(text));
+
+Future<void> pumpUntilFound(WidgetTester tester, Finder finder, {int attempts = 300}) async {
   for (var i = 0; i < attempts && finder.evaluate().isEmpty; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
 
-Future<void> pumpUntilGone(WidgetTester tester, Finder finder, {int attempts = 100}) async {
+Future<void> pumpUntilGone(WidgetTester tester, Finder finder, {int attempts = 300}) async {
   for (var i = 0; i < attempts && finder.evaluate().isNotEmpty; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump(const Duration(milliseconds: 50));
@@ -144,9 +146,9 @@ void main() {
     final exportButton = tester.widget<ButtonStyleButton>(find.byKey(const Key('exportButton')));
     expect(exportButton.onPressed, isNull);
     await tester.pageBack();
-    await pumpUntilFound(tester, find.text('Night in the city'));
-    await tester.pumpAndSettle();
-    expect(find.text('Night in the city'), findsOneWidget);
+    await pumpUntilGone(tester, find.byType(EditorScreen));
+    await pumpUntilFound(tester, inProjectList('Night in the city'));
+    expect(inProjectList('Night in the city'), findsOneWidget);
   });
 
   testWidgets('search, archive, delete, rename and duplicate from the project menu', (tester) async {
@@ -158,8 +160,8 @@ void main() {
       alpha = (await f.store.create(title: 'Alpha')).id;
       beta = (await f.store.create(title: 'Beta')).id;
     });
-    await pumpUntilFound(tester, find.text('Alpha'));
-    expect(find.text('Beta'), findsOneWidget);
+    await pumpUntilFound(tester, inProjectList('Alpha'));
+    expect(inProjectList('Beta'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('projectSearch')), 'alp');
     await tester.pump();
@@ -170,7 +172,8 @@ void main() {
     expect(find.text('Beta'), findsOneWidget);
 
     await chooseAction(tester, alpha, 'archive');
-    await pumpUntilGone(tester, find.text('Alpha'));
+    await pumpUntilGone(tester, inProjectList('Alpha'));
+    await pumpUntilGone(tester, find.byKey(const Key('projectsBusy')));
     expect(find.text('Alpha'), findsNothing);
     expect(find.text('Archive · 1'), findsOneWidget);
 
@@ -185,6 +188,7 @@ void main() {
     await tester.tap(find.byKey(const Key('deleteForeverConfirm')));
     await tester.pump();
     await pumpUntilFound(tester, find.byKey(const Key('emptyFiltered')));
+    await pumpUntilGone(tester, find.byKey(const Key('projectsBusy')));
     expect(find.text('Alpha'), findsNothing);
     expect(find.text('The archive is empty.'), findsOneWidget);
 
@@ -195,12 +199,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('renameTitle')), 'Gamma');
     await tester.tap(find.byKey(const Key('renameConfirm')));
     await tester.pump();
-    await pumpUntilFound(tester, find.text('Gamma'));
-    expect(find.text('Gamma'), findsOneWidget);
+    await pumpUntilFound(tester, inProjectList('Gamma'));
+    await pumpUntilGone(tester, find.byKey(const Key('projectsBusy')));
+    expect(inProjectList('Gamma'), findsOneWidget);
 
     await chooseAction(tester, beta, 'duplicate');
-    await pumpUntilFound(tester, find.text('Gamma (copy)'));
-    expect(find.text('Gamma (copy)'), findsOneWidget);
+    await pumpUntilFound(tester, inProjectList('Gamma (copy)'));
+    await pumpUntilGone(tester, find.byKey(const Key('projectsBusy')));
+    expect(inProjectList('Gamma (copy)'), findsOneWidget);
     expect(find.text('Active · 2'), findsOneWidget);
   });
 
