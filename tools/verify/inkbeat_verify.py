@@ -499,7 +499,7 @@ LICENSE_PATTERNS = [
 
 LICENSE_FILE_RE = re.compile(r"^(LICEN[CS]E|COPYING|UNLICENSE)(\.(md|txt))?$", re.IGNORECASE)
 SDK_PACKAGES = {"flutter", "flutter_test", "flutter_driver", "flutter_localizations",
-                "flutter_web_plugins", "integration_test", "sky_engine"}
+                "flutter_web_plugins", "integration_test", "sky_engine", "fuchsia_remote_debug_protocol"}
 
 
 def classify_license(text: str) -> str:
@@ -542,11 +542,24 @@ def cmd_licenses(a) -> int:
     with open(cfg_path, encoding="utf-8") as f:
         cfg = json.load(f)
     policy = load_policy(a.policy)
+    repo = app
+    while True:
+        if os.path.exists(os.path.join(repo, ".git")):
+            break
+        parent = os.path.dirname(repo)
+        if parent == repo:
+            repo = None
+            break
+        repo = parent
     rows = []
     for pkg in cfg.get("packages", []):
         name = pkg["name"]
         root = resolve_root(os.path.dirname(cfg_path), pkg["rootUri"])
         if os.path.normcase(root) == os.path.normcase(app):
+            continue
+        if repo and os.path.normcase(os.path.commonpath([root, repo])) == os.path.normcase(repo):
+            rows.append({"package": name, "license": "FIRST-PARTY", "decision": "allow",
+                         "source": os.path.relpath(root, repo).replace(os.sep, "/")})
             continue
         files = []
         lic_dir = root

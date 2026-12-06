@@ -260,6 +260,26 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(dec["flutter_test"], ("BSD-3-Clause", "allow"))
         self.assertEqual(dec["random_pkg"], ("MISSING", "deny"))
 
+    def test_first_party_packages_inside_repo(self):
+        root = tempfile.mkdtemp(prefix="inkbeat_repo_")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        os.makedirs(os.path.join(root, ".git"))
+        app = os.path.join(root, "apps", "studio")
+        core = os.path.join(root, "packages", "project_core")
+        os.makedirs(os.path.join(app, ".dart_tool"))
+        os.makedirs(core)
+        cfg = {"configVersion": 2, "packages": [
+            {"name": "inkbeat_studio", "rootUri": "../", "packageUri": "lib/"},
+            {"name": "project_core", "rootUri": "../../../packages/project_core", "packageUri": "lib/"}]}
+        with open(os.path.join(app, ".dart_tool", "package_config.json"), "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        out = os.path.join(root, "r.json")
+        self.assertEqual(iv.main(["licenses", "--app", app, "--json", out]), 0)
+        with open(out, encoding="utf-8") as f:
+            rows = json.load(f)["packages"]
+        self.assertEqual(rows, [{"package": "project_core", "license": "FIRST-PARTY", "decision": "allow",
+                                 "source": "packages/project_core"}])
+
     def test_missing_config_is_tool_error(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
