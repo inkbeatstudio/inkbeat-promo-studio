@@ -231,8 +231,10 @@ void main() {
     expect(find.byKey(const Key('updateBanner')), findsNothing);
     final file = File('${fakes.root.path}${Platform.pathSeparator}settings.json');
     String text = '';
-    for (var i = 0; i < 100 && !text.contains('99.0.0'); i++) {
-      text = await tester.runAsync(() async => file.existsSync() ? file.readAsStringSync() : '') ?? '';
+    for (var i = 0; i < 300 && !text.contains('99.0.0'); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+      text = file.existsSync() ? file.readAsStringSync() : '';
     }
     expect(text, contains('"skippedVersion": "99.0.0"'));
   });
