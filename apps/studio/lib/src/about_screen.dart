@@ -7,42 +7,19 @@ import 'logo.dart';
 import 'strings.dart';
 import 'theme.dart';
 
-const String kAppVersion = '0.0.1 (M0)';
+const String kAppVersion = '0.1.0 (M1a)';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onToggleTheme});
-
-  final void Function(Brightness current) onToggleTheme;
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final c = InkBeatThemeColors.of(context);
-    final brightness = Theme.of(context).brightness;
-    final isDark = brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: Space.l,
-        title: Row(
-          children: <Widget>[
-            InkBeatLogo(size: 32, fill: isDark ? const Color(0xFF08090B) : c.text, stroke: c.muted),
-            const SizedBox(width: Space.m),
-            const Flexible(
-              child: Text('INKBEAT', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 4)),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          IconButton(
-            key: const Key('themeToggle'),
-            tooltip: isDark ? s.themeToLight : s.themeToDark,
-            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-            onPressed: () => onToggleTheme(brightness),
-          ),
-          const SizedBox(width: Space.s),
-        ],
+        title: Text(s.about),
       ),
       body: SafeArea(
         child: LayoutBuilder(

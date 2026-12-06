@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(inkbeat_media SHARED inkbeat_media.cpp inkbeat_media.h)
 target_compile_definitions(inkbeat_media PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(inkbeat_media PRIVATE /W4 /utf-8 /EHsc)
-target_link_libraries(inkbeat_media PRIVATE mfplat mfreadwrite mfuuid ole32 oleaut32 propsys)
+target_link_libraries(inkbeat_media PRIVATE mfplat mfreadwrite mfuuid ole32 oleaut32 propsys winmm)
 
 option(INKBEAT_MEDIA_SELFTEST "Build the selftest executable" OFF)
 if(INKBEAT_MEDIA_SELFTEST)

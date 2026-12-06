@@ -174,6 +174,29 @@ int wmain(int argc, wchar_t** argv) {
   if (argc >= 3 && std::wstring(argv[1]) == L"decode") {
     return Decode(ToUtf8(argv[2]));
   }
+  if (argc >= 2 && std::wstring(argv[1]) == L"player") {
+    std::vector<int16_t> silence(static_cast<size_t>(48000) * 2 * 2, 0);
+    void* p = ib_player_open(silence.data(), 96000, 48000, 2);
+    if (p == nullptr) {
+      std::printf("{\"ok\":false,\"error\":\"%s\"}\n", ib_last_error());
+      return 2;
+    }
+    if (ib_player_play(p, 24000) != 0) {
+      std::printf("{\"ok\":false,\"error\":\"%s\"}\n", ib_last_error());
+      ib_player_close(p);
+      return 3;
+    }
+    Sleep(500);
+    const long long mid = static_cast<long long>(ib_player_position(p));
+    const int playing = ib_player_is_playing(p);
+    Sleep(1300);
+    const long long end = static_cast<long long>(ib_player_position(p));
+    const int done = ib_player_is_playing(p) == 0;
+    ib_player_stop(p);
+    ib_player_close(p);
+    std::printf("{\"ok\":true,\"positionAfter500ms\":%lld,\"playingAt500ms\":%d,\"positionAtEnd\":%lld,\"finished\":%d}\n", mid, playing, end, done);
+    return 0;
+  }
   std::printf("usage: inkbeat_media_selftest encode <out.mp4> <seconds> <width> <height> <hardware 0|1>\n"
               "       inkbeat_media_selftest decode <audio file>\n");
   return 1;

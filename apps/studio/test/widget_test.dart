@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:inkbeat_studio/main.dart';
+import 'package:inkbeat_studio/src/editor/editor_model.dart';
+import 'package:inkbeat_studio/src/editor/editor_screen.dart';
+
+import 'test_support.dart';
 
 const List<Size> kSizes = <Size>[
   Size(360, 640),
@@ -10,7 +15,14 @@ const List<Size> kSizes = <Size>[
   Size(1366, 768),
 ];
 
-Future<void> pumpAt(
+late Directory tmp;
+
+Future<void> settleIo(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+  await tester.pump();
+}
+
+Future<Fakes> pumpApp(
   WidgetTester tester,
   Size logical, {
   double textScale = 1.0,
@@ -23,20 +35,28 @@ Future<void> pumpAt(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  await tester.pumpWidget(const InkBeatApp());
-  await tester.pump();
+  final fakes = Fakes(tmp);
+  await tester.pumpWidget(InkBeatApp(services: fakes.services()));
+  await settleIo(tester);
+  return fakes;
 }
 
 void main() {
+  setUp(() => tmp = Directory.systemTemp.createTempSync('inkbeat_widget_'));
+  tearDown(() {
+    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+  });
+
   for (final size in kSizes) {
     for (final scale in <double>[1.0, 2.0]) {
       for (final b in Brightness.values) {
-        testWidgets('renders without overflow at ${size.width.toInt()}x${size.height.toInt()} '
+        testWidgets('projects screen without overflow at ${size.width.toInt()}x${size.height.toInt()} '
             'text ${(scale * 100).toInt()}% ${b.name}', (tester) async {
-          await pumpAt(tester, size, textScale: scale, brightness: b);
+          await pumpApp(tester, size, textScale: scale, brightness: b);
           expect(tester.takeException(), isNull);
-          expect(find.text('InkBeat Promo Studio'), findsOneWidget);
-          expect(find.byKey(const Key('licensesButton')), findsOneWidget);
+          expect(find.text('INKBEAT'), findsOneWidget);
+          expect(find.byKey(const Key('newProjectButton')), findsOneWidget);
+          expect(find.byKey(const Key('emptyProjects')), findsOneWidget);
         });
       }
     }
@@ -45,20 +65,20 @@ void main() {
   testWidgets('uses Ukrainian when the system language is Ukrainian', (tester) async {
     tester.platformDispatcher.localeTestValue = const Locale('uk', 'UA');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
-    await pumpAt(tester, const Size(1366, 768));
-    expect(find.text('Локальна студія промороликів для музикантів'), findsOneWidget);
-    expect(find.text('Ліцензії компонентів'), findsOneWidget);
+    await pumpApp(tester, const Size(1366, 768));
+    expect(find.text('Проєкти'), findsOneWidget);
+    expect(find.text('Новий проєкт'), findsOneWidget);
   });
 
   testWidgets('uses English when the system language is English', (tester) async {
     tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
-    await pumpAt(tester, const Size(1366, 768));
-    expect(find.text('Local promo video studio for musicians'), findsOneWidget);
+    await pumpApp(tester, const Size(1366, 768));
+    expect(find.text('Projects'), findsOneWidget);
   });
 
   testWidgets('theme toggle switches brightness', (tester) async {
-    await pumpAt(tester, const Size(1366, 768));
+    await pumpApp(tester, const Size(1366, 768));
     BuildContext ctx = tester.element(find.byType(Scaffold));
     expect(Theme.of(ctx).brightness, Brightness.dark);
     await tester.tap(find.byKey(const Key('themeToggle')));
@@ -67,8 +87,11 @@ void main() {
     expect(Theme.of(ctx).brightness, Brightness.light);
   });
 
-  testWidgets('licenses button opens the license page', (tester) async {
-    await pumpAt(tester, const Size(1366, 768));
+  testWidgets('about screen opens and shows licenses', (tester) async {
+    await pumpApp(tester, const Size(1366, 768));
+    await tester.tap(find.byKey(const Key('aboutButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('InkBeat Promo Studio'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('licensesButton')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('licensesButton')));
@@ -77,12 +100,58 @@ void main() {
     expect(find.byType(LicensePage), findsOneWidget);
   });
 
+  testWidgets('creating a project opens the editor and lists it afterwards', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await pumpApp(tester, const Size(1366, 768));
+    await tester.tap(find.byKey(const Key('newProjectButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('newProjectTitle')), 'Night in the city');
+    await tester.tap(find.byKey(const Key('createProjectButton')));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.byKey(const Key('importAudio')), findsOneWidget);
+    final exportButton = tester.widget<ButtonStyleButton>(find.byKey(const Key('exportButton')));
+    expect(exportButton.onPressed, isNull);
+    await tester.pageBack();
+    await settleIo(tester);
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Night in the city'), findsOneWidget);
+  });
+
   testWidgets('interactive controls meet 48px touch target', (tester) async {
-    await pumpAt(tester, const Size(360, 640));
-    for (final key in <Key>[const Key('licensesButton'), const Key('themeToggle')]) {
+    await pumpApp(tester, const Size(360, 640));
+    for (final key in <Key>[const Key('newProjectButton'), const Key('themeToggle'), const Key('aboutButton')]) {
       final box = tester.getSize(find.byKey(key));
       expect(box.width, greaterThanOrEqualTo(48), reason: '$key width');
       expect(box.height, greaterThanOrEqualTo(48), reason: '$key height');
     }
   });
+
+  for (final size in <Size>[const Size(360, 640), const Size(1366, 768)]) {
+    testWidgets('editor without audio renders at ${size.width.toInt()}x${size.height.toInt()} with 200% text',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final fakes = Fakes(tmp);
+      final services = fakes.services();
+      final project = await tester.runAsync(() => services.store.create(title: 'Ніч у місті'));
+      final model = EditorModel(
+        store: services.store,
+        project: project!,
+        analyzer: services.analyzer,
+        imageValidator: services.imageValidator,
+      );
+      await tester.pumpWidget(MaterialApp(home: EditorScreen(model: model)));
+      await settleIo(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('preview')), findsOneWidget);
+      expect(find.byKey(const Key('importAudio')), findsOneWidget);
+    });
+  }
 }

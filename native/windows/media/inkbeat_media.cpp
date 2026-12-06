@@ -11,6 +11,7 @@
 #include <mfreadwrite.h>
 #include <codecapi.h>
 #include <propvarutil.h>
+#include <mmsystem.h>
 #include <wrl/client.h>
 
 #include <cstdio>
@@ -509,4 +510,103 @@ IB_API void ib_encoder_abort(void* handle) {
 IB_API int32_t ib_encoder_is_hardware(void* handle) {
   auto* e = static_cast<Encoder*>(handle);
   return (e != nullptr && e->hardware) ? 1 : 0;
+}
+
+namespace {
+
+struct Player {
+  HWAVEOUT wave = nullptr;
+  std::vector<int16_t> pcm;
+  int32_t frames = 0;
+  int32_t channels = 0;
+  int32_t sample_rate = 0;
+  WAVEHDR header{};
+  bool prepared = false;
+  int32_t start_frame = 0;
+};
+
+void PlayerReset(Player* p) {
+  if (p->wave == nullptr) return;
+  waveOutReset(p->wave);
+  if (p->prepared) {
+    waveOutUnprepareHeader(p->wave, &p->header, sizeof(WAVEHDR));
+    p->prepared = false;
+  }
+}
+
+}
+
+IB_API void* ib_player_open(const int16_t* pcm, int32_t frames, int32_t sample_rate, int32_t channels) {
+  if (pcm == nullptr || frames <= 0 || sample_rate <= 0 || channels < 1 || channels > 2) {
+    SetErrorText("invalid player arguments");
+    return nullptr;
+  }
+  auto* p = new Player();
+  p->pcm.assign(pcm, pcm + static_cast<size_t>(frames) * static_cast<size_t>(channels));
+  p->frames = frames;
+  p->channels = channels;
+  p->sample_rate = sample_rate;
+  WAVEFORMATEX fmt{};
+  fmt.wFormatTag = WAVE_FORMAT_PCM;
+  fmt.nChannels = static_cast<WORD>(channels);
+  fmt.nSamplesPerSec = static_cast<DWORD>(sample_rate);
+  fmt.wBitsPerSample = 16;
+  fmt.nBlockAlign = static_cast<WORD>(channels * 2);
+  fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
+  MMRESULT mm = waveOutOpen(&p->wave, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL);
+  if (mm != MMSYSERR_NOERROR) {
+    char buf[128];
+    std::snprintf(buf, sizeof(buf), "no audio output device (waveOutOpen error %u)", static_cast<unsigned>(mm));
+    SetErrorText(buf);
+    delete p;
+    return nullptr;
+  }
+  return p;
+}
+
+IB_API int32_t ib_player_play(void* handle, int32_t start_frame) {
+  auto* p = static_cast<Player*>(handle);
+  if (p == nullptr || start_frame < 0 || start_frame >= p->frames) { SetErrorText("invalid play position"); return -1; }
+  PlayerReset(p);
+  p->start_frame = start_frame;
+  std::memset(&p->header, 0, sizeof(WAVEHDR));
+  p->header.lpData = reinterpret_cast<LPSTR>(p->pcm.data() + static_cast<size_t>(start_frame) * static_cast<size_t>(p->channels));
+  p->header.dwBufferLength = static_cast<DWORD>(p->frames - start_frame) * static_cast<DWORD>(p->channels) * 2u;
+  MMRESULT mm = waveOutPrepareHeader(p->wave, &p->header, sizeof(WAVEHDR));
+  if (mm != MMSYSERR_NOERROR) { SetErrorText("waveOutPrepareHeader failed"); return -1; }
+  p->prepared = true;
+  mm = waveOutWrite(p->wave, &p->header, sizeof(WAVEHDR));
+  if (mm != MMSYSERR_NOERROR) { SetErrorText("waveOutWrite failed"); PlayerReset(p); return -1; }
+  return 0;
+}
+
+IB_API int32_t ib_player_stop(void* handle) {
+  auto* p = static_cast<Player*>(handle);
+  if (p == nullptr) { SetErrorText("invalid handle"); return -1; }
+  PlayerReset(p);
+  return 0;
+}
+
+IB_API int64_t ib_player_position(void* handle) {
+  auto* p = static_cast<Player*>(handle);
+  if (p == nullptr || !p->prepared) return -1;
+  MMTIME t{};
+  t.wType = TIME_SAMPLES;
+  if (waveOutGetPosition(p->wave, &t, sizeof(MMTIME)) != MMSYSERR_NOERROR || t.wType != TIME_SAMPLES) return -1;
+  int64_t pos = static_cast<int64_t>(p->start_frame) + static_cast<int64_t>(t.u.sample);
+  return pos > p->frames ? p->frames : pos;
+}
+
+IB_API int32_t ib_player_is_playing(void* handle) {
+  auto* p = static_cast<Player*>(handle);
+  if (p == nullptr || !p->prepared) return 0;
+  return (p->header.dwFlags & WHDR_DONE) ? 0 : 1;
+}
+
+IB_API void ib_player_close(void* handle) {
+  auto* p = static_cast<Player*>(handle);
+  if (p == nullptr) return;
+  PlayerReset(p);
+  if (p->wave != nullptr) waveOutClose(p->wave);
+  delete p;
 }

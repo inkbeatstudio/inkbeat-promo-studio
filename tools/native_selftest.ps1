@@ -155,6 +155,17 @@ foreach ($d in $decodeCases) {
   else { Add-Result $label 'PASS' $detail }
 }
 
+$ptext = (& $Exe player 2>&1 | ForEach-Object { "$_" }) -join "`n"
+$pinfo = Get-JsonLines $ptext | Select-Object -Last 1
+if (-not $pinfo) { Add-Result 'player' 'FAIL' ("no output: " + $ptext) }
+elseif (-not $pinfo.ok) { Add-Result 'player' 'WARN' ("no audio output device: " + $pinfo.error) }
+else {
+  $okPos = ($pinfo.positionAfter500ms -ge 24000 + 12000) -and ($pinfo.positionAfter500ms -le 24000 + 48000)
+  if ($okPos -and $pinfo.playingAt500ms -eq 1 -and $pinfo.positionAtEnd -eq 96000 -and $pinfo.finished -eq 1) {
+    Add-Result 'player' 'PASS' ("position after 0.5 s from frame 24000: {0}; finished at {1}" -f $pinfo.positionAfter500ms, $pinfo.positionAtEnd)
+  } else { Add-Result 'player' 'FAIL' ($ptext.Trim()) }
+}
+
 foreach ($bad in @('corrupt_empty.png', 'corrupt_text_as.png', 'corrupt_truncated.wav', 'corrupt_random.mp3')) {
   $path = Join-Path $Fx $bad
   $text = (& $Exe decode $path 2>&1 | ForEach-Object { "$_" }) -join "`n"

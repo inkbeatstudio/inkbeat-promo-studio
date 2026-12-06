@@ -34,3 +34,10 @@ IB_API int32_t ib_encoder_audio(void* handle, const int16_t* pcm, int32_t frames
 IB_API int32_t ib_encoder_finish(void* handle);
 IB_API void ib_encoder_abort(void* handle);
 IB_API int32_t ib_encoder_is_hardware(void* handle);
+
+IB_API void* ib_player_open(const int16_t* pcm, int32_t frames, int32_t sample_rate, int32_t channels);
+IB_API int32_t ib_player_play(void* handle, int32_t start_frame);
+IB_API int32_t ib_player_stop(void* handle);
+IB_API int64_t ib_player_position(void* handle);
+IB_API int32_t ib_player_is_playing(void* handle);
+IB_API void ib_player_close(void* handle);

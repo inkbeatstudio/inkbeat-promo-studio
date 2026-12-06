@@ -86,6 +86,25 @@ class NativeMedia {
   late final void Function(Pointer<Void>) _encoderAbort =
       _lib.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('ib_encoder_abort');
 
+  late final Pointer<Void> Function(Pointer<Int16>, int, int, int) _playerOpen = _lib.lookupFunction<
+      Pointer<Void> Function(Pointer<Int16>, Int32, Int32, Int32),
+      Pointer<Void> Function(Pointer<Int16>, int, int, int)>('ib_player_open');
+
+  late final int Function(Pointer<Void>, int) _playerPlay =
+      _lib.lookupFunction<Int32 Function(Pointer<Void>, Int32), int Function(Pointer<Void>, int)>('ib_player_play');
+
+  late final int Function(Pointer<Void>) _playerStop =
+      _lib.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('ib_player_stop');
+
+  late final int Function(Pointer<Void>) _playerPosition =
+      _lib.lookupFunction<Int64 Function(Pointer<Void>), int Function(Pointer<Void>)>('ib_player_position');
+
+  late final int Function(Pointer<Void>) _playerIsPlaying =
+      _lib.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('ib_player_is_playing');
+
+  late final void Function(Pointer<Void>) _playerClose =
+      _lib.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('ib_player_close');
+
   String lastError() {
     final p = _lastError();
     if (p.address == 0) return '';
@@ -260,5 +279,49 @@ class NativeVideoEncoder {
 
   void _ensureOpen() {
     if (isClosed) throw StateError('encoder is closed');
+  }
+}
+
+class NativeAudioPlayer {
+  NativeAudioPlayer._(this._media, this._handle, this.frames, this.sampleRate);
+
+  static NativeAudioPlayer open(NativeMedia media, Int16List interleavedStereo, int sampleRate) {
+    final frames = interleavedStereo.length ~/ 2;
+    if (frames <= 0) throw MediaException('Nothing to play');
+    final buffer = media._allocBytes(interleavedStereo.length * 2).cast<Int16>();
+    try {
+      buffer.asTypedList(interleavedStereo.length).setAll(0, interleavedStereo);
+      final handle = media._playerOpen(buffer, frames, sampleRate, 2);
+      if (handle.address == 0) throw MediaException(media.lastError());
+      return NativeAudioPlayer._(media, handle, frames, sampleRate);
+    } finally {
+      media._free(buffer.cast<Void>());
+    }
+  }
+
+  final NativeMedia _media;
+  Pointer<Void> _handle;
+  final int frames;
+  final int sampleRate;
+
+  bool get isClosed => _handle.address == 0;
+
+  void play(int startFrame) {
+    if (isClosed) throw StateError('player is closed');
+    if (_media._playerPlay(_handle, startFrame) != 0) throw MediaException(_media.lastError());
+  }
+
+  void stop() {
+    if (!isClosed) _media._playerStop(_handle);
+  }
+
+  int get positionFrames => isClosed ? -1 : _media._playerPosition(_handle);
+
+  bool get isPlaying => !isClosed && _media._playerIsPlaying(_handle) != 0;
+
+  void close() {
+    if (isClosed) return;
+    _media._playerClose(_handle);
+    _handle = Pointer<Void>.fromAddress(0);
   }
 }

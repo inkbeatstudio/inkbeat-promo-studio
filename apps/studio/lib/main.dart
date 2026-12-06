@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
-import 'src/home_screen.dart';
+import 'src/app_services.dart';
+import 'src/projects_screen.dart';
 import 'src/theme.dart';
 
 void main() {
-  runApp(const InkBeatApp());
+  runApp(InkBeatApp(services: AppServices.production()));
 }
 
 class InkBeatApp extends StatefulWidget {
-  const InkBeatApp({super.key});
+  const InkBeatApp({super.key, required this.services});
+
+  final AppServices services;
 
   @override
   State<InkBeatApp> createState() => _InkBeatAppState();
@@ -31,7 +34,7 @@ class _InkBeatAppState extends State<InkBeatApp> {
       theme: buildTheme(InkBeatColors.light),
       darkTheme: buildTheme(InkBeatColors.dark),
       themeMode: _mode,
-      home: HomeScreen(onToggleTheme: _toggleTheme),
+      home: ProjectsScreen(services: widget.services, onToggleTheme: _toggleTheme),
     );
   }
 }

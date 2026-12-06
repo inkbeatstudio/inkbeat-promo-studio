@@ -1,7 +1,7 @@
 name: inkbeat_studio
-description: InkBeat Promo Studio — local promo video studio for musicians (M0 hello app).
+description: InkBeat Promo Studio — local promo video studio for musicians.
 publish_to: none
-version: 0.0.1+1
+version: 0.1.0+2
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   project_core:
     path: ../../packages/project_core
+  file_selector: 1.1.0
 
 dev_dependencies:
   flutter_test:
