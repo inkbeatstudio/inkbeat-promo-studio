@@ -65,31 +65,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   }
 
   Future<void> _create() async {
-    final s = S.of(context);
-    final controller = TextEditingController();
     final title = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.newProject),
-        content: TextField(
-          key: const Key('newProjectTitle'),
-          controller: controller,
-          autofocus: true,
-          maxLength: maxTextLength,
-          decoration: InputDecoration(labelText: s.projectTitle),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(s.cancel)),
-          FilledButton(
-            key: const Key('createProjectButton'),
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: Text(s.create),
-          ),
-        ],
-      ),
+      builder: (_) => const _NewProjectDialog(),
     );
-    controller.dispose();
     if (title == null || !mounted) return;
     final project = await widget.services.store.create(title: title.trim());
     if (!mounted) return;
@@ -211,6 +190,47 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NewProjectDialog extends StatefulWidget {
+  const _NewProjectDialog();
+
+  @override
+  State<_NewProjectDialog> createState() => _NewProjectDialogState();
+}
+
+class _NewProjectDialogState extends State<_NewProjectDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.newProject),
+      content: TextField(
+        key: const Key('newProjectTitle'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: maxTextLength,
+        decoration: InputDecoration(labelText: s.projectTitle),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.cancel)),
+        FilledButton(
+          key: const Key('createProjectButton'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(s.create),
+        ),
+      ],
     );
   }
 }

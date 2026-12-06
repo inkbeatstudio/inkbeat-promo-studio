@@ -44,7 +44,11 @@ Future<Fakes> pumpApp(
 void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('inkbeat_widget_'));
   tearDown(() {
-    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    try {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    } on FileSystemException {
+      return;
+    }
   });
 
   for (final size in kSizes) {

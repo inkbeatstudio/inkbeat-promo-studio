@@ -50,6 +50,8 @@ class EditorModel extends ChangeNotifier {
   ImportProblem? _audioProblem;
   SaveState _saveState = SaveState.saved;
   Timer? _saveTimer;
+  Future<void>? _saveInFlight;
+  bool _saveAgain = false;
   bool _disposed = false;
 
   Project get project => _project;
@@ -261,12 +263,40 @@ class EditorModel extends ChangeNotifier {
     });
   }
 
-  Future<void> _save() async {
+  Future<void> _save() {
+    final running = _saveInFlight;
+    if (running != null) {
+      _saveAgain = true;
+      return running;
+    }
+    final run = _runSaves();
+    _saveInFlight = run;
+    return run;
+  }
+
+  Future<void> _runSaves() async {
+    try {
+      do {
+        _saveAgain = false;
+        await _saveOnce();
+      } while (_saveAgain);
+    } finally {
+      _saveInFlight = null;
+    }
+  }
+
+  Future<void> _saveOnce() async {
+    final snapshot = _project;
     _saveState = SaveState.saving;
     _notify();
     try {
-      _project = await store.save(_project);
-      _saveState = SaveState.saved;
+      final saved = await store.save(snapshot);
+      if (identical(_project, snapshot)) {
+        _project = saved;
+      } else {
+        _saveAgain = true;
+      }
+      _saveState = _saveAgain ? SaveState.saving : SaveState.saved;
     } catch (_) {
       _saveState = SaveState.failed;
     }

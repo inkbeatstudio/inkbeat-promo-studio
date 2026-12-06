@@ -17,7 +17,11 @@ void main() {
   });
 
   tearDown(() {
-    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    try {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    } on FileSystemException {
+      return;
+    }
   });
 
   File fileIn(String id, String name) => File(ProjectStore.join(store.projectDir(id).path, name));

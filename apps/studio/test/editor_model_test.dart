@@ -16,7 +16,11 @@ void main() {
   });
 
   tearDown(() {
-    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    try {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    } on FileSystemException {
+      return;
+    }
   });
 
   Future<EditorModel> newModel({String title = ''}) async {
@@ -46,6 +50,7 @@ void main() {
     final loaded = (await m.store.load(m.project.id)).project;
     expect(loaded.audio!.assetId, m.project.audio!.assetId);
     expect(loaded.title, 'Ніч у місті');
+    await m.flush();
     m.dispose();
   });
 
@@ -53,6 +58,7 @@ void main() {
     final m = await newModel(title: 'Мій трек');
     await m.importAudio(fakes.writeFile('other.wav', 100).path);
     expect(m.titleText, 'Мій трек');
+    await m.flush();
     m.dispose();
   });
 
@@ -68,6 +74,7 @@ void main() {
     expect(m.project.audio, isNull);
     expect(m.project.assets, isEmpty);
     expect(m.canExport, isFalse);
+    await m.flush();
     m.dispose();
   });
 
@@ -79,6 +86,7 @@ void main() {
     expect(m.presetAvailable(15), isTrue);
     expect(m.presetAvailable(30), isFalse);
     expect(m.maxStartUs, 0);
+    await m.flush();
     m.dispose();
   });
 
@@ -97,6 +105,7 @@ void main() {
     expect(m.startUs, 40 * microsPerSecond);
     m.setFragmentSeconds(15);
     expect(m.project.layers.every((l) => l.endUs == 15 * microsPerSecond), isTrue);
+    await m.flush();
     m.dispose();
   });
 
@@ -117,6 +126,7 @@ void main() {
     fakes.imageUnreadable = true;
     final bad = await m.importCover(fakes.writeFile('bad.png', 10).path);
     expect(bad.problem, ImportProblem.unreadable);
+    await m.flush();
     m.dispose();
   });
 
@@ -131,6 +141,21 @@ void main() {
     expect(loaded.layers.whereType<TextLayer>().single.text, 'Нова назва');
     m.setTitle('x' * 500);
     expect(m.titleText.length, maxTextLength);
+    await m.flush();
+    m.dispose();
+  });
+
+  test('edits made while a save is running are not lost and saves do not overlap', () async {
+    final m = await newModel(title: 'a');
+    for (var i = 0; i < 20; i++) {
+      m.setTitle('title $i');
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    await m.flush();
+    expect(m.titleText, 'title 19');
+    expect(m.saveState, SaveState.saved);
+    final loaded = (await m.store.load(m.project.id)).project;
+    expect(loaded.title, 'title 19');
     m.dispose();
   });
 
