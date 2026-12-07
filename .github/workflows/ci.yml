@@ -1,0 +1,109 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: core
+        shell: bash
+        working-directory: packages/project_core
+        run: |
+          bash ../../tools/ci/run.sh core_pub_get flutter pub get
+          bash ../../tools/ci/run.sh core_analyze flutter analyze --no-fatal-infos
+          bash ../../tools/ci/run.sh core_test flutter test
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: pub get
+        shell: bash
+        working-directory: apps/studio
+        run: bash ../../tools/ci/run.sh app_pub_get flutter pub get
+      - name: analyze
+        shell: bash
+        working-directory: apps/studio
+        run: bash ../../tools/ci/run.sh app_analyze flutter analyze --no-fatal-infos
+      - name: test
+        if: always()
+        shell: bash
+        working-directory: apps/studio
+        run: bash ../../tools/ci/run.sh app_test flutter test
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: build
+        shell: bash
+        working-directory: apps/studio
+        run: |
+          bash ../../tools/ci/run.sh win_pub_get flutter pub get
+          bash ../../tools/ci/run.sh win_build flutter build windows --release
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: build
+        shell: bash
+        working-directory: apps/studio
+        run: |
+          bash ../../tools/ci/run.sh android_pub_get flutter pub get
+          bash ../../tools/ci/run.sh android_build flutter build apk --debug
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: build
+        shell: bash
+        working-directory: apps/studio
+        run: |
+          bash ../../tools/ci/run.sh ios_pub_get flutter pub get
+          bash ../../tools/ci/run.sh ios_build flutter build ios --debug --no-codesign
