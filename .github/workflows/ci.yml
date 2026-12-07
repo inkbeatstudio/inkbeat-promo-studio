@@ -98,22 +98,6 @@ jobs:
           bash ../../tools/ci/run.sh android_pub_get flutter pub get
           bash ../../tools/ci/run.sh android_build flutter build apk --debug
 
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      - name: build
-        shell: bash
-        working-directory: apps/studio
-        run: |
-          bash ../../tools/ci/run.sh ios_pub_get flutter pub get
-          bash ../../tools/ci/run.sh ios_build flutter build ios --debug --no-codesign
-
   android-device:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -147,9 +131,9 @@ jobs:
           working-directory: apps/studio
           script: bash ../../tools/ci/run.sh android_device flutter test integration_test/device_smoke_test.dart -d emulator-5554 --reporter expanded
 
-  ios-device:
+  ios:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -157,11 +141,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      - name: build
+        shell: bash
+        working-directory: apps/studio
+        run: |
+          bash ../../tools/ci/run.sh ios_pub_get flutter pub get
+          bash ../../tools/ci/run.sh ios_build flutter build ios --debug --no-codesign
       - name: simulator test
         shell: bash
         working-directory: apps/studio
         run: |
-          flutter pub get
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys
           d=json.load(sys.stdin)['devices']
           print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
