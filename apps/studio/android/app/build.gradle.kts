@@ -15,10 +15,16 @@ android {
 
     defaultConfig {
         applicationId = "app.inkbeat.inkbeat_studio"
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("../../../../native/android/CMakeLists.txt")
+        }
     }
 
     buildTypes {

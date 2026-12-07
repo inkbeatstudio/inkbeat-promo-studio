@@ -2,10 +2,20 @@
 
 #include <stdint.h>
 
-#ifdef INKBEAT_MEDIA_EXPORTS
-#define IB_API extern "C" __declspec(dllexport)
+#ifdef __cplusplus
+#define IB_EXTERN extern "C"
 #else
-#define IB_API extern "C" __declspec(dllimport)
+#define IB_EXTERN
+#endif
+
+#if defined(_WIN32)
+#ifdef INKBEAT_MEDIA_EXPORTS
+#define IB_API IB_EXTERN __declspec(dllexport)
+#else
+#define IB_API IB_EXTERN __declspec(dllimport)
+#endif
+#else
+#define IB_API IB_EXTERN __attribute__((visibility("default"), used))
 #endif
 
 typedef struct ib_audio_info {

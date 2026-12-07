@@ -395,12 +395,64 @@ TempoEstimate? estimateTempo(AudioFeatures features, {double minBpm = 60, double
       bestPhase = phase;
     }
   }
-  final bpm = 60 * featureRate / refined;
+  var period = refined;
+  var offsetFrames = bestPhase.toDouble();
+  for (var pass = 0; pass < 2; pass++) {
+    final fit = _fitBeatGrid(features.onset, offsetFrames, period);
+    if (fit == null) break;
+    final (a, b) = fit;
+    if ((b - period).abs() > period * 0.03 || b < minLag * 0.97 || b > maxLag * 1.03) break;
+    period = b;
+    offsetFrames = a;
+  }
+  offsetFrames %= period;
+  final bpm = 60 * featureRate / period;
   return TempoEstimate(
     bpm: double.parse(bpm.toStringAsFixed(2)),
     confidence: double.parse(confidence.toStringAsFixed(3)),
-    offsetUs: bestPhase * microsPerSecond ~/ featureRate,
+    offsetUs: (offsetFrames * microsPerSecond / featureRate).round(),
   );
+}
+
+(double, double)? _fitBeatGrid(Float32List onset, double offset, double period) {
+  final n = onset.length;
+  final win = math.max(2, (period * 0.15).round());
+  var sw = 0.0, sk = 0.0, sp = 0.0, skk = 0.0, skp = 0.0;
+  var count = 0;
+  for (var k = 0;; k++) {
+    final c = offset + k * period;
+    if (c >= n) break;
+    final ci = c.round();
+    var bi = -1;
+    var bv = 0.0;
+    final lo = math.max(1, ci - win);
+    final hi = math.min(n - 2, ci + win);
+    for (var i = lo; i <= hi; i++) {
+      final v = onset[i];
+      if (v > bv && v >= onset[i - 1] && v >= onset[i + 1]) {
+        bv = v;
+        bi = i;
+      }
+    }
+    if (bi < 0 || bv < 0.1) continue;
+    final y0 = onset[bi - 1], y1 = onset[bi], y2 = onset[bi + 1];
+    final den = y0 - 2 * y1 + y2;
+    final delta = den.abs() > 1e-9 ? (0.5 * (y0 - y2) / den).clamp(-0.5, 0.5) : 0.0;
+    final pos = bi + delta;
+    final kd = k.toDouble();
+    sw += bv;
+    sk += bv * kd;
+    sp += bv * pos;
+    skk += bv * kd * kd;
+    skp += bv * kd * pos;
+    count++;
+  }
+  if (count < 6) return null;
+  final denom = sw * skk - sk * sk;
+  if (denom.abs() < 1e-9) return null;
+  final b = (sw * skp - sk * sp) / denom;
+  final a = (sp - b * sk) / sw;
+  return (a, b);
 }
 
 class HookCandidate {
