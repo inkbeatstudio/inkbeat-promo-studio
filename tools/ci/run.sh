@@ -15,6 +15,10 @@ sys.stdout.write(d)' 2>/dev/null || sed -e 's/%/%25/g' | awk '{printf "%s%%0A", 
   if [ -n "$matches" ]; then
     printf '::error title=%s matches::%s\n' "$name" "$(printf '%s' "$matches" | esc)"
   fi
+  ctx="$(grep -nE -A30 "\[E\]|Expected:|Error: |error •|: error:|FAILURE:|What went wrong" "$log" | head -n 260)"
+  if [ -n "$ctx" ]; then
+    printf '::error title=%s context::%s\n' "$name" "$(printf '%s' "$ctx" | esc)"
+  fi
   printf '::error title=%s tail::%s\n' "$name" "$(tail -n 140 "$log" | esc)"
 fi
 rm -f "$log"

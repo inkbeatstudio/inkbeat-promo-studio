@@ -31,7 +31,7 @@ jobs:
         run: |
           bash ../../tools/ci/run.sh core_pub_get flutter pub get
           bash ../../tools/ci/run.sh core_analyze flutter analyze --no-fatal-infos
-          bash ../../tools/ci/run.sh core_test flutter test
+          bash ../../tools/ci/run.sh core_test flutter test --reporter expanded
 
   app:
     runs-on: ubuntu-latest
@@ -54,7 +54,7 @@ jobs:
         if: always()
         shell: bash
         working-directory: apps/studio
-        run: bash ../../tools/ci/run.sh app_test flutter test
+        run: bash ../../tools/ci/run.sh app_test flutter test --reporter expanded
 
   windows:
     runs-on: windows-latest
