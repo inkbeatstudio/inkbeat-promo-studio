@@ -49,6 +49,9 @@ jobs:
       - name: generated files
         shell: bash
         run: python3 tools/ci/emit_diff.py apps/studio/pubspec.lock apps/studio/windows/flutter apps/studio/ios apps/studio/android packages/project_core/pubspec.lock
+      - name: licenses
+        shell: bash
+        run: bash tools/ci/run.sh license_audit python3 -I tools/verify/inkbeat_verify.py licenses --app apps/studio --markdown /tmp/licenses.md
       - name: analyze
         shell: bash
         working-directory: apps/studio

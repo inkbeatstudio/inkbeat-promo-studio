@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'platform/platform_files.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -51,6 +52,7 @@ class HelpScreen extends StatelessWidget {
                   ('4', s.helpStep4),
                   ('5', s.helpStep5),
                 ]),
+                if (!isMobilePlatform) ...<Widget>[
                 const SizedBox(height: Space.l),
                 section(s.helpShortcuts, <(String, String)>[
                   (s.keySpace, s.helpPlay),
@@ -64,9 +66,10 @@ class HelpScreen extends StatelessWidget {
                   ('Enter', s.helpLyricsSync),
                   ('Esc', s.helpDeselect),
                 ]),
+                ],
                 const SizedBox(height: Space.l),
                 section(s.helpTips, <(String, String)>[
-                  (s.timeline, s.helpTipTimeline),
+                  (s.timeline, isMobilePlatform ? s.helpTipTimelineTouch : s.helpTipTimeline),
                   (s.motion, s.helpTipKeys),
                   (s.addLyrics, s.helpTipLyrics),
                   (s.campaign, s.helpTipCampaign),

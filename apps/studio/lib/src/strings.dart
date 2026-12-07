@@ -547,4 +547,8 @@ class S {
   String get lyricsTapNext => _t('Наступний рядок', 'Next line');
   String get layerNone => _t('Виберіть шар на таймлайні або в прев\'ю.', 'Select a layer on the timeline or in the preview.');
   String get exportKeepOpen => _t('Не згортайте застосунок, доки ролик не буде готовий.', 'Keep the app open until the video is ready.');
+  String get timelineHintTouch => _t('Перетягуйте кліпи і їхні краї пальцем. Торкніться шкали, щоб перемістити курсор.',
+      'Drag clips and their edges with your finger. Tap the ruler to move the playhead.');
+  String get helpTipTimelineTouch => _t('Кліпи прилипають до країв, курсора і бітів. Масштаб таймлайну змінюється повзунком над ним.',
+      'Clips snap to edges, the playhead and beats. Use the slider above the timeline to zoom.');
 }

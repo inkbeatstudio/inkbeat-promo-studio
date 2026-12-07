@@ -10,12 +10,12 @@
     "devtools": "2.61.0"
   },
   "android": {
-    "minSdk": 24,
+    "minSdk": 26,
     "compileSdk": "flutter default for 3.50.2",
     "targetSdk": "flutter default for 3.50.2; verify Play target-API rule at submission",
     "jdk": "17 (Temurin or Android Studio bundled JBR); 21 acceptable if generated Gradle/AGP accept it",
-    "status": "candidate",
-    "evidence": "docs.flutter.dev supported-platforms lists Android 24+ as supported (checked 2026-12-06)."
+    "status": "verified-ci",
+    "evidence": "GitHub Actions 2026-12-08: flutter build apk і integration_test/device_smoke_test.dart на емуляторі API 30 x86_64 (експорт 720p 4 с за 6,8 с, AAC зчитується назад 3,99 с). minSdk 26 через AAudio."
   },
   "windows": {
     "os": "Windows 10/11 x64 (target baseline: Windows 10 Enterprise LTSC 2019, build 17763)",
@@ -24,8 +24,8 @@
     "status": "candidate"
   },
   "ios": {
-    "host": "macOS with current Xcode (not available yet)",
-    "status": "blocked: no Mac / macOS runner approved"
+    "host": "macOS runner GitHub Actions (macos-latest); для встановлення на телефон потрібні Mac і підпис Apple",
+    "status": "builds-in-ci; simulator test pending"
   },
   "devTools": {
     "python": ">=3.8 (stdlib only) for tools/verify",

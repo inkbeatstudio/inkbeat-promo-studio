@@ -802,7 +802,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 extraSnapTargets: model.beatTimesInFragment,
               ),
               const SizedBox(height: Space.xs),
-              Text(s.timelineHint, style: TextStyle(color: c.muted, fontSize: 12)),
+              Text(isMobilePlatform ? s.timelineHintTouch : s.timelineHint, style: TextStyle(color: c.muted, fontSize: 12)),
             ],
           );
         }),

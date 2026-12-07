@@ -296,7 +296,7 @@ void main() {
       expect(find.byKey(const Key('preview')), findsOneWidget);
       if (find.byKey(const Key('editorTabs')).evaluate().isNotEmpty) {
         Future<Finder> openTab(int i) async {
-          await tester.tap(find.descendant(of: find.byKey(const Key('editorTabs')), matching: find.byType(Tab)).at(i));
+          DefaultTabController.of(tester.element(find.byKey(const Key('editorTabs')))).animateTo(i);
           await tester.pump(const Duration(milliseconds: 400));
           await tester.pump(const Duration(milliseconds: 400));
           return find.descendant(of: find.byKey(Key('editorTab$i')), matching: find.byType(Scrollable)).first;
