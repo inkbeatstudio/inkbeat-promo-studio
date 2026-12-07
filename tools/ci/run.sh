@@ -6,6 +6,10 @@ log="$(mktemp)"
 echo "==> $name: $*"
 "$@" 2>&1 | tee "$log"
 code=${PIPESTATUS[0]}
+report="$(grep -o "SMOKE_REPORT .*" "$log" | tail -n 1)"
+if [ -n "$report" ]; then
+  printf '::notice title=%s report::%s\n' "$name" "$report"
+fi
 if [ "$code" -ne 0 ]; then
   esc() { python3 -c 'import sys
 d=sys.stdin.read()

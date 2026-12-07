@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'app_services.dart';
 import 'editor/layer_panel.dart' show ColorRow;
 import 'fonts.dart';
+import 'platform/platform_files.dart';
 import 'settings.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -139,7 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: t.bodySmall?.copyWith(color: c.muted),
                   ),
                 ]),
-                if (widget.services.fetchRelease != null) ...<Widget>[
+                if (!isMobilePlatform) ...<Widget>[
                 const SizedBox(height: Space.l),
                 section(s.updates, <Widget>[
                   SwitchListTile(

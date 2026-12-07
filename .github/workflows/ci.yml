@@ -48,12 +48,7 @@ jobs:
         run: bash ../../tools/ci/run.sh app_pub_get flutter pub get
       - name: generated files
         shell: bash
-        run: |
-          d="$(git diff -- apps/studio/pubspec.lock apps/studio/windows/flutter apps/studio/ios apps/studio/android packages/project_core/pubspec.lock)"
-          if [ -n "$d" ]; then
-            printf '%s' "$d" > /tmp/gen.diff
-            python3 -c "import sys;d=open('/tmp/gen.diff').read();print('::notice title=generated diff::'+d.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
-          fi
+        run: python3 tools/ci/emit_diff.py apps/studio/pubspec.lock apps/studio/windows/flutter apps/studio/ios apps/studio/android packages/project_core/pubspec.lock
       - name: analyze
         shell: bash
         working-directory: apps/studio
@@ -115,3 +110,57 @@ jobs:
         run: |
           bash ../../tools/ci/run.sh ios_pub_get flutter pub get
           bash ../../tools/ci/run.sh ios_build flutter build ios --debug --no-codesign
+
+  android-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: pub get
+        shell: bash
+        working-directory: apps/studio
+        run: flutter pub get
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: apps/studio
+          script: bash ../../tools/ci/run.sh android_device flutter test integration_test/device_smoke_test.dart -d emulator-5554 --reporter expanded
+
+  ios-device:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: simulator test
+        shell: bash
+        working-directory: apps/studio
+        run: |
+          flutter pub get
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys
+          d=json.load(sys.stdin)['devices']
+          print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$udid"
+          bash ../../tools/ci/run.sh ios_device flutter test integration_test/device_smoke_test.dart -d "$udid" --reporter expanded

@@ -615,17 +615,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             child: TabBarView(
               physics: const NeverScrollableScrollPhysics(),
               children: <Widget>[
-                ListView(key: const Key('editorScroll'), padding: pad, children: <Widget>[_timelineCard(context)]),
-                ListView(padding: pad, children: <Widget>[_section(context, s.layers, LayerPanel(model: model))]),
-                ListView(padding: pad, children: <Widget>[
+                ListView(key: const Key('editorTab0'), padding: pad, children: <Widget>[_timelineCard(context)]),
+                ListView(key: const Key('editorTab1'), padding: pad, children: <Widget>[_section(context, s.layers, LayerPanel(model: model))]),
+                ListView(key: const Key('editorTab2'), padding: pad, children: <Widget>[
                   _section(context, s.audio, _audioSection(context)),
                   _section(context, s.title, _titleSection(context)),
                 ]),
-                ListView(padding: pad, children: <Widget>[
+                ListView(key: const Key('editorTab3'), padding: pad, children: <Widget>[
                   _section(context, s.templates, _templateSection(context)),
                   _section(context, s.cover, _coverSection(context)),
                 ]),
-                ListView(padding: pad, children: <Widget>[_section(context, s.export, _exportSection(context))]),
+                ListView(key: const Key('editorTab4'), padding: pad, children: <Widget>[_section(context, s.export, _exportSection(context))]),
               ],
             ),
           ),

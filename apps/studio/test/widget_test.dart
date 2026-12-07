@@ -294,11 +294,26 @@ void main() {
       await settleIo(tester);
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('preview')), findsOneWidget);
-      final editorScrollable =
-          find.descendant(of: find.byKey(const Key('editorScroll')), matching: find.byType(Scrollable)).first;
-      await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: editorScrollable);
-      expect(find.byKey(const Key('importAudio')), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: editorScrollable);
+      if (find.byKey(const Key('editorTabs')).evaluate().isNotEmpty) {
+        Future<Finder> openTab(int i) async {
+          await tester.tap(find.descendant(of: find.byKey(const Key('editorTabs')), matching: find.byType(Tab)).at(i));
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump(const Duration(milliseconds: 400));
+          return find.descendant(of: find.byKey(Key('editorTab$i')), matching: find.byType(Scrollable)).first;
+        }
+
+        await tester.scrollUntilVisible(find.byKey(const Key('addTextLayer')), 200, scrollable: await openTab(0));
+        await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: await openTab(2));
+        expect(find.byKey(const Key('importAudio')), findsOneWidget);
+        await tester.scrollUntilVisible(find.byKey(const Key('importCover')), 200, scrollable: await openTab(3));
+        await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: await openTab(4));
+      } else {
+        final editorScrollable =
+            find.descendant(of: find.byKey(const Key('editorScroll')), matching: find.byType(Scrollable)).first;
+        await tester.scrollUntilVisible(find.byKey(const Key('importAudio')), 200, scrollable: editorScrollable);
+        expect(find.byKey(const Key('importAudio')), findsOneWidget);
+        await tester.scrollUntilVisible(find.byKey(const Key('exportButton')), 200, scrollable: editorScrollable);
+      }
       expect(tester.takeException(), isNull);
     });
   }
