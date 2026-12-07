@@ -10,6 +10,7 @@ import 'app_services.dart';
 import 'editor/editor_model.dart';
 import 'editor/editor_screen.dart';
 import 'folders.dart';
+import 'help_screen.dart';
 import 'logo.dart';
 import 'settings.dart';
 import 'settings_screen.dart';
@@ -416,6 +417,12 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           ],
         ),
         actions: <Widget>[
+          IconButton(
+            key: const Key('helpButton'),
+            tooltip: s.help,
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+          ),
           IconButton(
             key: const Key('aboutButton'),
             tooltip: s.about,

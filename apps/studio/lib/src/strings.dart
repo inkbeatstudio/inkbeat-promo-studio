@@ -483,4 +483,39 @@ class S {
   String get rhythmNeedsAudio => _t('Ноти й стрибки беруться з ритму пісні. До імпорту показано демонстрацію.',
       'Notes and jumps follow the song rhythm. A demo is shown until a song is imported.');
   String get more => _t('Ще', 'More');
+
+  String get mediaUnavailable => _t(
+      'Не вдалося запустити відеокодек Windows. Якщо у вас редакція Windows N або KN, встановіть безкоштовний «Media Feature Pack» у Параметри → Програми → Додаткові компоненти і перезапустіть програму.',
+      'The Windows video codec could not start. On Windows N or KN editions, install the free "Media Feature Pack" in Settings → Apps → Optional features and restart the app.');
+  String get help => _t('Довідка', 'Help');
+  String get helpWorkflow => _t('Як зробити ролик', 'How to make a video');
+  String get helpStep1 => _t('Створіть проєкт, імпортуйте пісню й обкладинку.', 'Create a project, import a song and a cover.');
+  String get helpStep2 => _t('Виберіть фрагмент: 15/30/60 с або один із «Найкращих фрагментів».', 'Pick a fragment: 15/30/60 s or one of the "Best fragments".');
+  String get helpStep3 => _t('Застосуйте шаблон і за бажання змініть текст, кольори, рух і шари на таймлайні.',
+      'Apply a template and adjust text, colors, motion and layers on the timeline if you like.');
+  String get helpStep4 => _t('Додайте текст пісні, візуалізатор, ефекти або ритм-гру.', 'Add lyrics, a visualizer, effects or a rhythm game.');
+  String get helpStep5 => _t('Експортуйте MP4 9:16 або зробіть серію роликів і календар публікацій у «Просуванні».',
+      'Export a 9:16 MP4, or make a video series and a posting calendar in "Promotion".');
+  String get helpShortcuts => _t('Гарячі клавіші редактора', 'Editor shortcuts');
+  String get keySpace => _t('Пробіл', 'Space');
+  String get helpPlay => _t('Слухати / зупинити', 'Play / stop');
+  String get helpUndo => _t('Скасувати', 'Undo');
+  String get helpRedo => _t('Повторити', 'Redo');
+  String get helpDuplicate => _t('Дублювати шар', 'Duplicate layer');
+  String get helpDelete => _t('Видалити шар', 'Delete layer');
+  String get helpSplit => _t('Розрізати шар за курсором', 'Split layer at the playhead');
+  String get helpFrame => _t('Кадр назад / вперед', 'Previous / next frame');
+  String get helpSecond => _t('Секунда назад / вперед', 'Previous / next second');
+  String get helpLyricsSync => _t('Позначити початок рядка під час синхронізації тексту', 'Mark a line start while syncing lyrics');
+  String get helpDeselect => _t('Зняти виділення', 'Deselect');
+  String get helpTips => _t('Поради', 'Tips');
+  String get helpTipTimeline => _t('Кліпи прилипають до країв, курсора і бітів. Колесо з Shift прокручує таймлайн.',
+      'Clips snap to edges, the playhead and beats. Shift + wheel scrolls the timeline.');
+  String get helpTipKeys => _t('Поставте ромб у двох точках і змініть значення — між ними буде плавний рух.',
+      'Set a diamond at two points and change the value: the motion between them is smooth.');
+  String get helpTipLyrics => _t('Вставте текст, увімкніть «Синхронізувати» і натискайте Enter на початку кожного рядка.',
+      'Paste the lyrics, start "Sync" and press Enter when each line begins.');
+  String get helpTipCampaign => _t('Серію можна перервати й продовжити пізніше — готові ролики не перезаписуються.',
+      'A series can be stopped and resumed later; finished videos are not redone.');
+  String get helpPrivacyTitle => _t('Приватність', 'Privacy');
 }

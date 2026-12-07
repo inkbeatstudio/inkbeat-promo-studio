@@ -98,7 +98,9 @@ class _ExportDialogState extends State<_ExportDialog> {
       final text = mounted ? S.of(context).notEnoughSpace(formatBytes(e.requiredBytes), formatBytes(e.availableBytes)) : '$e';
       outcome = ExportError(text, usedHardware: false);
     } catch (e) {
-      outcome = ExportError('$e', usedHardware: widget.preferHardware);
+      final text = '$e';
+      final missingMedia = text.contains('inkbeat_media') || text.contains('mfplat') || text.contains('MFStartup');
+      outcome = ExportError(missingMedia && mounted ? S.of(context).mediaUnavailable : text, usedHardware: !missingMedia && widget.preferHardware);
     }
     if (mounted) Navigator.of(context).pop(outcome);
   }
