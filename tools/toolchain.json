@@ -25,7 +25,8 @@
   },
   "ios": {
     "host": "macOS runner GitHub Actions (macos-latest); для встановлення на телефон потрібні Mac і підпис Apple",
-    "status": "builds-in-ci; simulator test pending"
+    "status": "verified-ci-simulator",
+    "evidence": "GitHub Actions 2026-12-08, коміт 6f479d3: flutter build ios --no-codesign і integration_test/device_smoke_test.dart на iOS-симуляторі (експорт 720p 4 с за 7,1 с, AAC 4,00 с). Встановлення на iPhone потребує Mac і підпису Apple."
   },
   "devTools": {
     "python": ">=3.8 (stdlib only) for tools/verify",

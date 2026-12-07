@@ -17,7 +17,8 @@ git pull
 
 Що виконується на кожен push у `main`:
 - `core`, `app`: аналіз, юніт- і віджет-тести, аудит ліцензій;
-- `windows`, `android`, `ios`: збірки (release для Windows, debug APK, iOS без підпису);
-- `android-device`, `ios-device`, `windows-device`: `integration_test/device_smoke_test.dart` на емуляторі, симуляторі та Windows-машині.
+- `windows`, `android`: збірки (release для Windows, debug APK);
+- `ios`: збірка без підпису і `integration_test/device_smoke_test.dart` на симуляторі (одна macOS-задача, бо на macOS-машинах GitHub бувають черги);
+- `android-device`, `windows-device`: той самий тест на Android-емуляторі та Windows-машині.
 
 Збірки не публікуються й не зберігаються як артефакти. Результати видно на вкладці Actions репозиторію. Помилки виводяться в анотаціях до коміту.
