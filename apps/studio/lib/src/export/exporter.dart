@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:project_core/project_core.dart';
@@ -383,6 +384,14 @@ Future<void> _encoderMain(_WorkerStart s) async {
       enc = open(false);
     }
     encoder = enc;
+    final audioUpfront = Platform.isIOS;
+    if (audioUpfront) {
+      const chunk = exportSampleRate ~/ 10;
+      for (var a = 0; a < s.audioFrames; a += chunk) {
+        final n = math.min(chunk, s.audioFrames - a);
+        enc.writeAudio(audio.pcm, a, n, (a * 10000000 * 2 + exportSampleRate) ~/ (exportSampleRate * 2));
+      }
+    }
     final fps = FrameRate(s.fpsNumerator, s.fpsDenominator);
     s.reply.send(<String, Object?>{
       'type': 'ready',
@@ -400,7 +409,7 @@ Future<void> _encoderMain(_WorkerStart s) async {
           final t1 = fps.frameStartUs(n + 1);
           final s0 = sampleIndexAtUs(t0, exportSampleRate);
           final s1 = n + 1 >= s.frames ? s.audioFrames : sampleIndexAtUs(t1, exportSampleRate);
-          if (s1 > s0) {
+          if (!audioUpfront && s1 > s0) {
             final apts = (s0 * 10000000 * 2 + exportSampleRate) ~/ (exportSampleRate * 2);
             enc.writeAudio(audio.pcm, s0, s1 - s0, apts);
           }

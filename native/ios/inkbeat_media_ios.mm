@@ -63,6 +63,7 @@ struct Encoder {
   int32_t sample_rate = 0;
   bool has_audio = false;
   std::deque<CMSampleBufferRef> pending_audio;
+  int64_t video_frames = 0;
 
   ~Encoder() {
     for (CMSampleBufferRef b : pending_audio) CFRelease(b);
@@ -99,7 +100,8 @@ bool WaitVideoReady(Encoder* e) {
     if (WriterFailed(e)) return false;
     usleep(1000);
   }
-  SetErrorText("video writer is not accepting frames");
+  SetErrorText("video writer is not accepting frames (written " + std::to_string(e->video_frames) + ", audio queued " +
+               std::to_string(e->pending_audio.size()) + ")");
   return false;
 }
 
@@ -400,6 +402,8 @@ IB_API int32_t ib_encoder_video(void* handle, const uint8_t* rgba, int32_t strid
       SetErrorNs("cannot append video frame", e->writer.error);
       return -1;
     }
+    e->video_frames++;
+    if (e->audio != nil && !DrainAudio(e)) return -1;
     return 0;
   }
 }
