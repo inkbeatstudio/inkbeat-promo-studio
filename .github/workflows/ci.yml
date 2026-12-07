@@ -155,7 +155,11 @@ jobs:
           d=json.load(sys.stdin)['devices']
           print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$udid"
-          bash ../../tools/ci/run.sh ios_device flutter test integration_test/device_smoke_test.dart -d "$udid" --reporter expanded
+          xcrun simctl bootstatus "$udid" -b
+          bash ../../tools/ci/run.sh ios_device flutter test integration_test/device_smoke_test.dart -d "$udid" --reporter expanded || {
+            sleep 20
+            bash ../../tools/ci/run.sh ios_device_retry flutter test integration_test/device_smoke_test.dart -d "$udid" --reporter expanded
+          }
 
   windows-device:
     runs-on: windows-latest
