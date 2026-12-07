@@ -64,6 +64,8 @@ struct Encoder {
   bool has_audio = false;
   std::deque<CMSampleBufferRef> pending_audio;
   int64_t video_frames = 0;
+  bool video_started = false;
+  bool audio_finished = false;
 
   ~Encoder() {
     for (CMSampleBufferRef b : pending_audio) CFRelease(b);
@@ -89,6 +91,10 @@ bool DrainAudio(Encoder* e) {
       SetErrorNs("cannot append audio", e->writer.error);
       return false;
     }
+  }
+  if (e->video_started && e->pending_audio.empty() && !e->audio_finished) {
+    [e->audio markAsFinished];
+    e->audio_finished = true;
   }
   return true;
 }
@@ -373,6 +379,7 @@ IB_API int32_t ib_encoder_video(void* handle, const uint8_t* rgba, int32_t strid
       SetErrorText("invalid video frame arguments");
       return -1;
     }
+    e->video_started = true;
     if (!WaitVideoReady(e)) return -1;
     CVPixelBufferPoolRef pool = e->adaptor.pixelBufferPool;
     CVPixelBufferRef pb = nullptr;
@@ -415,6 +422,10 @@ IB_API int32_t ib_encoder_audio(void* handle, const int16_t* pcm, int32_t frames
       SetErrorText("invalid audio arguments");
       return -1;
     }
+    if (e->audio_finished) {
+      SetErrorText("audio must be written before the first video frame");
+      return -1;
+    }
     const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(e->channels) * 2;
     CMBlockBufferRef block = nullptr;
     OSStatus st = CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, bytes, kCFAllocatorDefault, nullptr, 0,
@@ -447,14 +458,18 @@ IB_API int32_t ib_encoder_finish(void* handle) {
       return -1;
     }
     [e->video markAsFinished];
-    if (e->audio != nil) {
+    if (e->audio != nil && !e->audio_finished) {
+      e->video_started = true;
       if (!FlushAudio(e)) {
         [e->writer cancelWriting];
         RemoveFile(e->path);
         delete e;
         return -1;
       }
-      [e->audio markAsFinished];
+      if (!e->audio_finished) {
+        [e->audio markAsFinished];
+        e->audio_finished = true;
+      }
     }
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     [e->writer finishWritingWithCompletionHandler:^{
