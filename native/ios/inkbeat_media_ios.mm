@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <deque>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -49,19 +50,6 @@ struct AudioDecoder {
   AVAudioFramePosition length = 0;
 };
 
-bool WaitReady(AVAssetWriter* writer, AVAssetWriterInput* input) {
-  for (int i = 0; i < 20000; ++i) {
-    if (input.readyForMoreMediaData) return true;
-    if (writer.status == AVAssetWriterStatusFailed || writer.status == AVAssetWriterStatusCancelled) {
-      SetErrorNs("video writer failed", writer.error);
-      return false;
-    }
-    usleep(1000);
-  }
-  SetErrorText("video writer is not accepting data");
-  return false;
-}
-
 struct Encoder {
   AVAssetWriter* writer = nil;
   AVAssetWriterInput* video = nil;
@@ -74,11 +62,60 @@ struct Encoder {
   int32_t channels = 0;
   int32_t sample_rate = 0;
   bool has_audio = false;
+  std::deque<CMSampleBufferRef> pending_audio;
 
   ~Encoder() {
+    for (CMSampleBufferRef b : pending_audio) CFRelease(b);
     if (audio_format != nullptr) CFRelease(audio_format);
   }
 };
+
+bool WriterFailed(Encoder* e) {
+  if (e->writer.status == AVAssetWriterStatusFailed || e->writer.status == AVAssetWriterStatusCancelled) {
+    SetErrorNs("video writer failed", e->writer.error);
+    return true;
+  }
+  return false;
+}
+
+bool DrainAudio(Encoder* e) {
+  while (!e->pending_audio.empty() && e->audio.readyForMoreMediaData) {
+    CMSampleBufferRef b = e->pending_audio.front();
+    e->pending_audio.pop_front();
+    const BOOL ok = [e->audio appendSampleBuffer:b];
+    CFRelease(b);
+    if (!ok) {
+      SetErrorNs("cannot append audio", e->writer.error);
+      return false;
+    }
+  }
+  return true;
+}
+
+bool WaitVideoReady(Encoder* e) {
+  for (int i = 0; i < 30000; ++i) {
+    if (e->audio != nil && !DrainAudio(e)) return false;
+    if (e->video.readyForMoreMediaData) return true;
+    if (WriterFailed(e)) return false;
+    usleep(1000);
+  }
+  SetErrorText("video writer is not accepting frames");
+  return false;
+}
+
+bool FlushAudio(Encoder* e) {
+  for (int i = 0; i < 30000 && !e->pending_audio.empty(); ++i) {
+    if (!DrainAudio(e)) return false;
+    if (e->pending_audio.empty()) break;
+    if (WriterFailed(e)) return false;
+    usleep(1000);
+  }
+  if (!e->pending_audio.empty()) {
+    SetErrorText("audio writer is not accepting data");
+    return false;
+  }
+  return true;
+}
 
 void RemoveFile(const std::string& path) {
   if (!path.empty()) unlink(path.c_str());
@@ -251,6 +288,7 @@ IB_API void* ib_encoder_open(const char* path_utf8, int32_t width, int32_t heigh
       AVVideoMaxKeyFrameIntervalKey : @(static_cast<int>(fps * 2 + 0.5)),
       AVVideoExpectedSourceFrameRateKey : @(fps),
       AVVideoProfileLevelKey : AVVideoProfileLevelH264HighAutoLevel,
+      AVVideoAllowFrameReorderingKey : @NO,
     };
     NSDictionary* videoSettings = @{
       AVVideoCodecKey : AVVideoCodecTypeH264,
@@ -333,7 +371,7 @@ IB_API int32_t ib_encoder_video(void* handle, const uint8_t* rgba, int32_t strid
       SetErrorText("invalid video frame arguments");
       return -1;
     }
-    if (!WaitReady(e->writer, e->video)) return -1;
+    if (!WaitVideoReady(e)) return -1;
     CVPixelBufferPoolRef pool = e->adaptor.pixelBufferPool;
     CVPixelBufferRef pb = nullptr;
     CVReturn cr = pool != nullptr ? CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pb)
@@ -391,17 +429,9 @@ IB_API int32_t ib_encoder_audio(void* handle, const int16_t* pcm, int32_t frames
       SetErrorText("cannot create audio sample");
       return -1;
     }
-    if (!WaitReady(e->writer, e->audio)) {
-      CFRelease(sample);
-      return -1;
-    }
-    const BOOL ok = [e->audio appendSampleBuffer:sample];
-    CFRelease(sample);
-    if (!ok) {
-      SetErrorNs("cannot append audio", e->writer.error);
-      return -1;
-    }
-    return 0;
+    e->pending_audio.push_back(sample);
+    if (WriterFailed(e)) return -1;
+    return DrainAudio(e) ? 0 : -1;
   }
 }
 
@@ -413,7 +443,15 @@ IB_API int32_t ib_encoder_finish(void* handle) {
       return -1;
     }
     [e->video markAsFinished];
-    if (e->audio != nil) [e->audio markAsFinished];
+    if (e->audio != nil) {
+      if (!FlushAudio(e)) {
+        [e->writer cancelWriting];
+        RemoveFile(e->path);
+        delete e;
+        return -1;
+      }
+      [e->audio markAsFinished];
+    }
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     [e->writer finishWritingWithCompletionHandler:^{
       dispatch_semaphore_signal(done);

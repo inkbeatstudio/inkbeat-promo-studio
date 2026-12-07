@@ -635,7 +635,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   }
 
   Widget _phoneLayout(BuildContext context, Widget preview, BoxConstraints constraints) {
-    final previewHeight = (constraints.maxHeight * 0.42).clamp(180.0, 480.0);
+    if (constraints.maxHeight < 420) return _tabbedPanels(context);
+    final previewHeight = (constraints.maxHeight * 0.42).clamp(160.0, 480.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
