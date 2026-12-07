@@ -14,6 +14,7 @@ String layerLabel(Layer l) => switch (l) {
       VisualizerLayer() => l.id,
       final LyricsLayer ly => ly.lines.isEmpty ? l.id : ly.lines.first.text,
       EffectLayer() => l.id,
+      RhythmLayer() => l.id,
       UnknownLayer() => l.id,
     };
 
@@ -24,6 +25,7 @@ IconData layerIcon(Layer l) => switch (l) {
       VisualizerLayer() => Icons.graphic_eq,
       LyricsLayer() => Icons.lyrics_outlined,
       EffectLayer() => Icons.auto_awesome_outlined,
+      RhythmLayer() => Icons.sports_esports_outlined,
       UnknownLayer() => Icons.extension_outlined,
     };
 
@@ -235,6 +237,7 @@ class _TimelineViewState extends State<TimelineView> {
       VisualizerLayer() => const Color(0xFF6B3FA0),
       LyricsLayer() => const Color(0xFF2F6E7A),
       EffectLayer() => const Color(0xFF7A2F55),
+      RhythmLayer() => const Color(0xFF5B7A2F),
       UnknownLayer() => const Color(0xFF5A6372),
     };
     final keyTimes = (transformOf(l)?.keyTimes ?? const <int>{}).toList()..sort();

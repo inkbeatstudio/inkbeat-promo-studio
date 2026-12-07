@@ -395,4 +395,92 @@ class S {
       'Start playback and press Enter or the button below when each line begins.');
   String get lyricsStamp => _t('Почався цей рядок', 'This line starts now');
   String get lyricsSyncStop => _t('Завершити', 'Finish');
+
+  String get promotion => _t('Просування', 'Promotion');
+  String get copied => _t('Скопійовано', 'Copied');
+  String get copy => _t('Копіювати', 'Copy');
+  String get releaseInfo => _t('Про реліз', 'About the release');
+  String get releaseLink => _t('Посилання на трек', 'Link to the track');
+  String get genre => _t('Жанр', 'Genre');
+  String get mood => _t('Настрій', 'Mood');
+  String get pickReleaseDate => _t('Дата релізу', 'Release date');
+  String releaseDateLabel(String d) => _t('Реліз: $d', 'Release: $d');
+  String get descriptions => _t('Описи для публікацій', 'Post captions');
+  String get descriptionsHint => _t('Створено локально з назви, виконавця, посилання і дати. Скопіюйте і за потреби відредагуйте.',
+      'Generated locally from the title, artist, link and date. Copy and edit as you like.');
+  String descriptionKind(String id) => switch (id) {
+        'teaser' => _t('Тизер до релізу', 'Pre-release teaser'),
+        'release' => _t('День релізу', 'Release day'),
+        'reminder' => _t('Нагадування', 'Reminder'),
+        'story' => _t('Історія пісні', 'Story behind the song'),
+        'short' => _t('Коротко', 'Short'),
+        _ => id,
+      };
+  String get postingPlan => _t('Календар публікацій', 'Posting calendar');
+  String get postingPlanHint => _t('Тизери до релізу, реліз і нагадування після. Експорт у календар (ICS) або таблицю (CSV).',
+      'Teasers before the release, the release and reminders after. Export to a calendar (ICS) or a table (CSV).');
+  String get planVideos => _t('Роликів', 'Videos');
+  String get planTeasers => _t('Тизерів до релізу', 'Teasers before release');
+  String get planEvery => _t('Кожні N днів', 'Every N days');
+  String get planHour => _t('Година публікації', 'Posting hour');
+  String postKind(String n) => switch (n) {
+        'teaser' => _t('тизер', 'teaser'),
+        'release' => _t('реліз', 'release'),
+        'reminder' => _t('нагадування', 'reminder'),
+        'story' => _t('історія', 'story'),
+        _ => n,
+      };
+  String planVideoN(int n) => _t('Ролик №$n', 'Video #$n');
+  String get exportIcs => _t('Календар (ICS)', 'Calendar (ICS)');
+  String get exportCsv => _t('Таблиця (CSV)', 'Table (CSV)');
+  String get qrCode => _t('QR-код', 'QR code');
+  String get qrHint => _t('QR-код посилання для постерів, сторіз і обкладинок. Зберігається як PNG.',
+      'A QR code of the link for posters, stories and covers. Saved as PNG.');
+  String get qrTooLong => _t('Посилання задовге для QR-коду.', 'The link is too long for a QR code.');
+  String get qrNeedsLink => _t('Вкажіть посилання на трек вище.', 'Enter the track link above.');
+  String get saveQr => _t('Зберегти PNG', 'Save PNG');
+
+  String get campaign => _t('Серія роликів', 'Video series');
+  String get campaignHint => _t(
+      'Програма вибере різні фрагменти пісні (найкращі за енергією і повторами) і чергуватиме шаблони. Експорт іде по черзі; якщо щось перерветься, продовжите з того ж місця.',
+      'The app picks different fragments of the song (best by energy and repetition) and rotates templates. Videos export one by one; if anything stops, resume where you left off.');
+  String campaignCount(int n) => _t('Роликів: $n', 'Videos: $n');
+  String get campaignLengths => _t('Довжина', 'Length');
+  String get campaignTemplates => _t('Шаблони', 'Templates');
+  String get applyBrandKit => _t('Застосувати бренд-кіт', 'Apply brand kit');
+  String get outputFolder => _t('Папка для відео', 'Output folder');
+  String get noFolder => _t('Папку не вибрано', 'No folder selected');
+  String get campaignMakePlan => _t('Спланувати серію', 'Plan the series');
+  String get campaignRemakePlan => _t('Спланувати заново', 'Plan again');
+  String get campaignNoAnalysis => _t('Аналіз пісні ще не готовий — фрагменти буде розподілено рівномірно.',
+      'Song analysis is not ready, fragments will be spread evenly.');
+  String campaignProgress(int done, int total, int failed) =>
+      _t('Готово $done з $total${failed > 0 ? ', з помилкою $failed' : ''}', 'Done $done of $total${failed > 0 ? ', failed $failed' : ''}');
+  String get campaignStart => _t('Почати експорт', 'Start export');
+  String get campaignResume => _t('Продовжити', 'Resume');
+  String get retryFailed => _t('Повторити невдалі', 'Retry failed');
+
+  String get brandKit => _t('Бренд-кіт', 'Brand kit');
+  String get brandKitHint => _t('Ваші кольори, шрифт і нікнейм. Застосовуються до проєкту однією кнопкою і до серій роликів.',
+      'Your colors, font and handle. Apply them to a project with one button and to video series.');
+  String get brandName => _t('Назва', 'Name');
+  String get brandHandle => _t('Нікнейм або сайт', 'Handle or website');
+  String get accentColor => _t('Акцентний колір', 'Accent color');
+  String get backgroundColor => _t('Колір тла', 'Background color');
+  String get brandApplied => _t('Бренд-кіт застосовано (Ctrl+Z — скасувати)', 'Brand kit applied (Ctrl+Z to undo)');
+
+  String get addRhythm => _t('Ритм-гра', 'Rhythm game');
+  String rhythmGameName(String n) => switch (n) {
+        'tiles' => _t('Плитки', 'Tiles'),
+        'jump' => _t('Стрибки в такт', 'Bouncing ball'),
+        'runner' => _t('Бігун', 'Runner'),
+        _ => n,
+      };
+  String get rhythmGame => _t('Гра', 'Game');
+  String get lanes => _t('Доріжок', 'Lanes');
+  String get lookahead => _t('Час на екрані', 'Time on screen');
+  String get density => _t('Щільність нот', 'Note density');
+  String get rhythmNeedsAudio => _t('Ноти й стрибки беруться з ритму пісні. До імпорту показано демонстрацію.',
+      'Notes and jumps follow the song rhythm. A demo is shown until a song is imported.');
+  String get more => _t('Ще', 'More');
 }

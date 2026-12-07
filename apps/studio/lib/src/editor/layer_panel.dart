@@ -165,6 +165,10 @@ class LayerPanel extends StatelessWidget {
           const SizedBox(height: Space.m),
           _EffectEditor(model: model, layer: l),
         ],
+        if (l is RhythmLayer) ...<Widget>[
+          const SizedBox(height: Space.m),
+          _RhythmEditor(model: model, layer: l),
+        ],
         if (l is VisualizerLayer) ...<Widget>[
           const SizedBox(height: Space.m),
           _VisualizerEditor(model: model, layer: l),
@@ -499,6 +503,87 @@ class _EffectEditor extends StatelessWidget {
             label: Text(s.anotherVariant),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _RhythmEditor extends StatelessWidget {
+  const _RhythmEditor({required this.model, required this.layer});
+
+  final EditorModel model;
+  final RhythmLayer layer;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final c = InkBeatThemeColors.of(context);
+    void upd(RhythmLayer Function(RhythmLayer r) f, [String? group]) => model.updateSelectedRhythm(f, group: group);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (model.features == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s),
+            child: Text(s.rhythmNeedsAudio, style: TextStyle(color: c.muted)),
+          ),
+        SegmentedButton<RhythmGame>(
+          showSelectedIcon: false,
+          segments: <ButtonSegment<RhythmGame>>[
+            for (final g in RhythmGame.values) ButtonSegment<RhythmGame>(value: g, label: Text(s.rhythmGameName(g.name))),
+          ],
+          selected: <RhythmGame>{layer.game},
+          onSelectionChanged: (v) => upd((r) => r.copyWith(game: v.first)),
+        ),
+        if (layer.game == RhythmGame.tiles)
+          _SliderRow(
+            label: s.lanes,
+            value: layer.lanes.toDouble(),
+            min: 2,
+            max: 6,
+            format: (v) => '${v.round()}',
+            onChanged: (v) => upd((r) => r.copyWith(lanes: v.round()), 'lanes'),
+            onEnd: model.endGroup,
+          ),
+        _SliderRow(
+          label: s.lookahead,
+          value: layer.lookaheadMs,
+          min: 400,
+          max: 4000,
+          format: (v) => '${(v / 1000).toStringAsFixed(1)} s',
+          onChanged: (v) => upd((r) => r.copyWith(lookaheadMs: v), 'look'),
+          onEnd: model.endGroup,
+        ),
+        if (layer.game != RhythmGame.jump)
+          _SliderRow(
+            label: s.density,
+            value: layer.sensitivity,
+            min: 0,
+            max: 1,
+            format: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => upd((r) => r.copyWith(sensitivity: v), 'dens'),
+            onEnd: model.endGroup,
+          ),
+        _SliderRow(
+          label: s.shapeWidth,
+          value: layer.width,
+          min: 0.2,
+          max: 1.2,
+          format: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => upd((r) => r.copyWith(width: v), 'rw'),
+          onEnd: model.endGroup,
+        ),
+        _SliderRow(
+          label: s.shapeHeight,
+          value: layer.height,
+          min: 0.1,
+          max: 1.2,
+          format: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => upd((r) => r.copyWith(height: v), 'rh'),
+          onEnd: model.endGroup,
+        ),
+        ColorRow(label: s.fillColor, color: layer.color, onChanged: (v) => upd((r) => r.copyWith(color: v))),
+        ColorRow(label: s.accentColor, color: layer.accentColor, onChanged: (v) => upd((r) => r.copyWith(accentColor: v))),
       ],
     );
   }

@@ -11,6 +11,8 @@ import 'package:project_core/project_core.dart' hide Easing, TextBox;
 import '../export/exporter.dart';
 import '../folders.dart';
 import '../media/native_media.dart';
+import '../promo/campaign_screen.dart';
+import '../promo/promo_screen.dart';
 import '../render/scene_renderer.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -26,9 +28,10 @@ const List<String> audioExtensions = <String>['mp3', 'wav', 'm4a', 'aac', 'flac'
 const List<String> imageExtensions = <String>['png', 'jpg', 'jpeg', 'webp', 'bmp'];
 
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, required this.model});
+  const EditorScreen({super.key, required this.model, this.brandKit = const BrandKit()});
 
   final EditorModel model;
+  final BrandKit brandKit;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -90,7 +93,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   SceneAudio? get _audio {
     final f = model.features;
     if (f == null) return null;
-    if (_sceneAudio?.features != f) _sceneAudio = SceneAudio(f);
+    final tempo = model.tempo;
+    final cur = _sceneAudio;
+    if (cur == null || cur.features != f || cur.tempo?.bpm != tempo?.bpm || cur.tempo?.offsetUs != tempo?.offsetUs) {
+      _sceneAudio = SceneAudio(f, tempo: tempo);
+    }
     return _sceneAudio;
   }
 
@@ -241,6 +248,21 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     model.seek(us);
   }
 
+  void _openPromo() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PromoScreen(model: model)));
+  }
+
+  void _openCampaign() {
+    if (model.project.audio == null) return;
+    if (_playing) setState(_stopPlayback);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CampaignScreen(model: model, brandKit: widget.brandKit)));
+  }
+
+  void _applyBrand() {
+    model.applyBrand(widget.brandKit);
+    _snack(S.of(context).brandApplied);
+  }
+
   Future<void> _addImageLayer() async {
     final s = S.of(context);
     final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.addImage, extensions: imageExtensions)]);
@@ -355,6 +377,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final c = InkBeatThemeColors.of(context);
     final t = Theme.of(context).textTheme;
     final title = model.titleText.trim().isEmpty ? s.untitled : model.titleText.trim();
+    final narrow = MediaQuery.sizeOf(context).width < 820;
     final saveLabel = switch (model.saveState) {
       SaveState.saved => s.saved,
       SaveState.saving => s.saving,
@@ -395,6 +418,26 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         appBar: AppBar(
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           actions: <Widget>[
+            if (!narrow) ...<Widget>[
+              IconButton(
+                key: const Key('promoButton'),
+                tooltip: s.promotion,
+                onPressed: _openPromo,
+                icon: const Icon(Icons.campaign_outlined),
+              ),
+              IconButton(
+                key: const Key('campaignButton'),
+                tooltip: s.campaign,
+                onPressed: model.project.audio == null ? null : _openCampaign,
+                icon: const Icon(Icons.video_library_outlined),
+              ),
+              IconButton(
+                key: const Key('brandButton'),
+                tooltip: s.applyBrandKit,
+                onPressed: _applyBrand,
+                icon: const Icon(Icons.palette_outlined),
+              ),
+            ],
             IconButton(
               key: const Key('undoButton'),
               tooltip: s.undo,
@@ -407,8 +450,27 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               onPressed: model.canRedo ? model.redo : null,
               icon: const Icon(Icons.redo),
             ),
+            if (narrow)
+              PopupMenuButton<int>(
+                key: const Key('editorMore'),
+                tooltip: s.more,
+                onSelected: (v) {
+                  if (v == 0) {
+                    _openPromo();
+                  } else if (v == 1) {
+                    _openCampaign();
+                  } else {
+                    _applyBrand();
+                  }
+                },
+                itemBuilder: (_) => <PopupMenuEntry<int>>[
+                  PopupMenuItem<int>(value: 0, child: Text(s.promotion)),
+                  PopupMenuItem<int>(value: 1, enabled: model.project.audio != null, child: Text(s.campaign)),
+                  PopupMenuItem<int>(value: 2, child: Text(s.applyBrandKit)),
+                ],
+              ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              padding: EdgeInsets.symmetric(horizontal: narrow ? Space.s : Space.l),
               child: Center(
                 child: Text(
                   saveLabel,
@@ -528,6 +590,23 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                         onPressed: atLimit ? null : () {},
                         icon: const Icon(Icons.auto_awesome_outlined),
                         label: Text(s.addEffect),
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<RhythmGame>(
+                    key: const Key('addRhythmLayer'),
+                    enabled: !atLimit,
+                    tooltip: s.addRhythm,
+                    onSelected: model.addRhythmLayer,
+                    itemBuilder: (_) => <PopupMenuEntry<RhythmGame>>[
+                      for (final g in RhythmGame.values)
+                        PopupMenuItem<RhythmGame>(key: Key('rhythm-${g.name}'), value: g, child: Text(s.rhythmGameName(g.name))),
+                    ],
+                    child: IgnorePointer(
+                      child: OutlinedButton.icon(
+                        onPressed: atLimit ? null : () {},
+                        icon: const Icon(Icons.sports_esports_outlined),
+                        label: Text(s.addRhythm),
                       ),
                     ),
                   ),

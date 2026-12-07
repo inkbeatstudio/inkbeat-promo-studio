@@ -212,7 +212,9 @@ class Exporter {
     final tempPath = _temporaryPathFor(outputPath);
     final images = await loadSceneImages(project, store, maxWidth: preset.width, maxHeight: preset.height);
     final features = await loadFeaturesForExport(store, project);
-    final sceneAudio = features == null ? null : SceneAudio(features);
+    final sceneAudio = features == null
+        ? null
+        : SceneAudio(features, tempo: TempoEstimate.fromJson(project.extra['tempo']) ?? estimateTempo(features));
     final port = ReceivePort();
     final errors = ReceivePort();
     final inbox = _Inbox(port);

@@ -2,19 +2,28 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:project_core/project_core.dart' show BrandKit;
 
 class AppSettings {
-  const AppSettings({this.themeMode = ThemeMode.system, this.checkUpdates = true, this.skippedVersion});
+  const AppSettings({this.themeMode = ThemeMode.system, this.checkUpdates = true, this.skippedVersion, this.brandKit = const BrandKit()});
 
   final ThemeMode themeMode;
   final bool checkUpdates;
   final String? skippedVersion;
+  final BrandKit brandKit;
 
-  AppSettings copyWith({ThemeMode? themeMode, bool? checkUpdates, String? skippedVersion, bool clearSkipped = false}) =>
+  AppSettings copyWith({
+    ThemeMode? themeMode,
+    bool? checkUpdates,
+    String? skippedVersion,
+    bool clearSkipped = false,
+    BrandKit? brandKit,
+  }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
         checkUpdates: checkUpdates ?? this.checkUpdates,
         skippedVersion: clearSkipped ? null : (skippedVersion ?? this.skippedVersion),
+        brandKit: brandKit ?? this.brandKit,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -22,6 +31,7 @@ class AppSettings {
         'themeMode': themeMode.name,
         'checkUpdates': checkUpdates,
         if (skippedVersion != null) 'skippedVersion': skippedVersion,
+        'brandKit': brandKit.toJson(),
       };
 
   static AppSettings fromJson(Object? json) {
@@ -33,6 +43,7 @@ class AppSettings {
       themeMode: mode,
       checkUpdates: check is bool ? check : true,
       skippedVersion: skipped is String && skipped.isNotEmpty ? skipped : null,
+      brandKit: BrandKit.fromJson(json['brandKit']),
     );
   }
 }

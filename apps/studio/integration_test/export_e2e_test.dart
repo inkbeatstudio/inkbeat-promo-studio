@@ -149,6 +149,52 @@ void main() {
     });
   }, timeout: const Timeout(Duration(minutes: 10)));
 
+  Future<Project> campaignBase() async {
+    var p = await store.create(title: 'Серія');
+    final (a, audio) = await store.importAsset(p, File(inFixtures('sync_click_48k_stereo_30s.wav')), AssetType.audio);
+    final (b, cover) = await store.importAsset(a, File(inFixtures('cover_1080x1920.png')), AssetType.image);
+    p = b.copyWith(
+      artist: 'InkBeat',
+      durationUs: 10 * microsPerSecond,
+      audio: AudioTrack(assetId: audio.id, sourceStartUs: 0),
+      layers: <Layer>[
+        ImageLayer(id: 'cover', startUs: 0, endUs: 10 * microsPerSecond, z: 0, assetId: cover.id),
+        const TextLayer(id: 'title', startUs: 0, endUs: 10 * microsPerSecond, z: 10, text: 'Серія'),
+        LyricsLayer(
+          id: 'lyrics',
+          startUs: 0,
+          endUs: 10 * microsPerSecond,
+          z: 20,
+          lines: distributeLines(parseLyrics('Перший рядок пісні\nДругий рядок\nТретій рядок\nЧетвертий'), 0, 30 * microsPerSecond),
+        ),
+      ],
+    );
+    return store.save(p);
+  }
+
+  for (final (index, template) in <(int, String)>[(0, 'karaoke'), (1, 'dreamy'), (2, 'vinyl')]) {
+    testWidgets('campaign item ${index + 1}: $template 720x1280 10 s', (tester) async {
+      await run(tester, 'campaign_${index + 1}', () async {
+        final base = await campaignBase();
+        final items = planCampaign(
+          songDurationUs: 30 * microsPerSecond,
+          count: 3,
+          lengthsUs: <int>[10 * microsPerSecond],
+          templateIds: <String>[template],
+          seed: 11,
+        );
+        var variant = campaignVariant(base, items[index], label: 'Новий трек');
+        if (template == 'vinyl') {
+          variant = addLayer(variant, RhythmLayer(id: 'game', startUs: 0, endUs: variant.durationUs, z: 90, game: RhythmGame.tiles));
+        }
+        variant = applyBrandKit(variant, const BrandKit(font: 'Oswald', handle: '@inkbeat'));
+        expect(variant.validate(), isEmpty);
+        final r = await exporter.export(variant, inOut('campaign_${index + 1}.mp4'), ExportPreset.vertical720);
+        return describe(r, ExportPreset.vertical720, 10 * microsPerSecond);
+      });
+    }, timeout: const Timeout(Duration(minutes: 10)));
+  }
+
   testWidgets('cancel removes the partial file', (tester) async {
     await run(tester, 'cancel', () async {
       final p = await syncProject('sync_click_48k_stereo_30s.wav', startUs: 0, durationUs: 30 * microsPerSecond, offsetUs: microsPerSecond);

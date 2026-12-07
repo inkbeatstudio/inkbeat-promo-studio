@@ -526,3 +526,50 @@ Float32List smoothBands(AudioFeatures f, {required double attackMs, required dou
   }
   return out;
 }
+
+class OnsetEvent {
+  const OnsetEvent(this.timeUs, this.strength, this.centroid);
+
+  final int timeUs;
+  final double strength;
+  final double centroid;
+}
+
+List<OnsetEvent> detectOnsets(AudioFeatures f, {double threshold = 0.25, int minGapMs = 110}) {
+  final out = <OnsetEvent>[];
+  final gap = (minGapMs * featureRate / 1000).ceil();
+  var last = -gap;
+  for (var i = 1; i < f.frames - 1; i++) {
+    final v = f.onset[i];
+    if (v < threshold) continue;
+    var isPeak = true;
+    for (var k = -3; k <= 3; k++) {
+      final j = i + k;
+      if (k == 0 || j < 0 || j >= f.frames) continue;
+      if (f.onset[j] > v || (k < 0 && f.onset[j] == v)) {
+        isPeak = false;
+        break;
+      }
+    }
+    if (!isPeak || i - last < gap) continue;
+    var mean = 0.0;
+    var n = 0;
+    for (var j = math.max(0, i - featureRate ~/ 2); j < math.min(f.frames, i + featureRate ~/ 2); j++) {
+      mean += f.onset[j];
+      n++;
+    }
+    mean /= math.max(1, n);
+    if (v < mean * 1.4) continue;
+    var wsum = 0.0;
+    var esum = 0.0;
+    for (var b = 0; b < featureBands; b++) {
+      final e = f.bands[i * featureBands + b];
+      wsum += e * b;
+      esum += e;
+    }
+    final centroid = esum <= 0 ? 0.5 : (wsum / esum) / (featureBands - 1);
+    out.add(OnsetEvent(i * microsPerSecond ~/ featureRate, v, centroid.clamp(0.0, 1.0)));
+    last = i;
+  }
+  return out;
+}

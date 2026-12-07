@@ -11,9 +11,13 @@ const String syncFlashLayerType = 'sync_flash';
 const Color sceneBackground = Color(0xFF101216);
 
 class SceneAudio {
-  SceneAudio(this.features);
+  SceneAudio(this.features, {this.tempo});
 
   final AudioFeatures features;
+  final TempoEstimate? tempo;
+  List<OnsetEvent>? _onsets;
+
+  List<OnsetEvent> get onsets => _onsets ??= detectOnsets(features);
   final Map<String, Float32List> _smoothed = <String, Float32List>{};
 
   Float32List smoothed(double attackMs, double releaseMs) => _smoothed.putIfAbsent(
@@ -56,7 +60,7 @@ bool isStaticScene(Project project) {
   for (final layer in project.layers) {
     if (layer is UnknownLayer) return false;
     if (layer.startUs > 0 || layer.endUs < project.durationUs) return false;
-    if (layer is VisualizerLayer || layer is LyricsLayer || layer is EffectLayer) return false;
+    if (layer is VisualizerLayer || layer is LyricsLayer || layer is EffectLayer || layer is RhythmLayer) return false;
     if (transformOf(layer)?.isAnimated ?? false) return false;
   }
   return true;
@@ -119,6 +123,8 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
         paintLyrics(canvas, size, l, l.transform.at(l.localTime(timeUs)), (project.audio?.sourceStartUs ?? 0) + timeUs);
       case final EffectLayer l:
         paintEffect(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs));
+      case final RhythmLayer l:
+        paintRhythm(canvas, size, l, l.transform.at(l.localTime(timeUs)), (project.audio?.sourceStartUs ?? 0) + timeUs, audio);
       case final VisualizerLayer l:
         paintVisualizer(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs),
             (project.audio?.sourceStartUs ?? 0) + timeUs, audio);
@@ -478,6 +484,157 @@ void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransfo
   }
 }
 
+List<OnsetEvent> _demoOnsets(int fromUs, int toUs) {
+  final out = <OnsetEvent>[];
+  const step = 500000;
+  for (var t = (fromUs ~/ step) * step; t <= toUs; t += step) {
+    out.add(OnsetEvent(t, 0.8, _hash01(7, t ~/ step, 1)));
+  }
+  return out;
+}
+
+Iterable<OnsetEvent> _onsetsBetween(SceneAudio? audio, int fromUs, int toUs, double minStrength) {
+  if (audio == null) return _demoOnsets(fromUs, toUs);
+  return audio.onsets.where((o) => o.timeUs >= fromUs && o.timeUs <= toUs && o.strength >= minStrength);
+}
+
+List<int> _beatsAround(SceneAudio? audio, int fromUs, int toUs) {
+  final tempo = audio?.tempo;
+  if (tempo != null) return tempo.beatsBetween(fromUs, toUs);
+  if (audio != null) return audio.onsets.where((o) => o.strength >= 0.4 && o.timeUs >= fromUs && o.timeUs < toUs).map((o) => o.timeUs).toList();
+  final out = <int>[];
+  for (var t = (fromUs ~/ 500000) * 500000; t < toUs; t += 500000) {
+    if (t >= fromUs) out.add(t);
+  }
+  return out;
+}
+
+void paintRhythm(ui.Canvas canvas, ui.Size size, RhythmLayer layer, ResolvedTransform t, int songUs, SceneAudio? audio) {
+  final opacity = t.opacity.clamp(0.0, 1.0);
+  if (opacity <= 0) return;
+  final w = layer.width * size.width;
+  final h = layer.height * size.height;
+  final c = Offset(t.x * size.width, t.y * size.height);
+  final box = Rect.fromCenter(center: c, width: w, height: h);
+  final look = (layer.lookaheadMs * 1000).round();
+  final minStrength = (0.6 - 0.5 * layer.sensitivity).clamp(0.05, 1.0);
+  final color = _withOpacity(layer.color, opacity);
+  final accent = _withOpacity(layer.accentColor, opacity);
+  canvas.save();
+  _applyTransform(canvas, c, t);
+  switch (layer.game) {
+    case RhythmGame.tiles:
+      final lanes = layer.lanes;
+      final laneW = w / lanes;
+      final hitY = box.bottom - h * 0.12;
+      final travel = hitY - box.top;
+      final line = Paint()
+        ..color = color.withValues(alpha: color.a * 0.18)
+        ..strokeWidth = math.max(1.0, w / 400);
+      for (var i = 1; i < lanes; i++) {
+        final x = box.left + laneW * i;
+        canvas.drawLine(Offset(x, box.top), Offset(x, box.bottom), line);
+      }
+      canvas.drawLine(Offset(box.left, hitY), Offset(box.right, hitY), Paint()
+        ..color = accent
+        ..strokeWidth = math.max(2.0, h / 150));
+      final tileH = h * 0.06;
+      final tile = Paint()..isAntiAlias = true;
+      for (final o in _onsetsBetween(audio, songUs - 250000, songUs + look, minStrength)) {
+        final lane = (o.centroid * lanes).floor().clamp(0, lanes - 1);
+        final dt = o.timeUs - songUs;
+        final x = box.left + laneW * lane + laneW * 0.07;
+        if (dt >= 0) {
+          final y = hitY - travel * dt / look;
+          tile.color = Color.lerp(color, accent, (1 - dt / look).clamp(0.0, 1.0) * 0.4) ?? color;
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y - tileH, laneW * 0.86, tileH), Radius.circular(tileH * 0.25)), tile);
+        } else {
+          final a = (1 + dt / 250000).clamp(0.0, 1.0);
+          tile.color = accent.withValues(alpha: accent.a * a);
+          final grow = 1 + (1 - a) * 0.4;
+          final r = Rect.fromCenter(center: Offset(x + laneW * 0.43, hitY - tileH / 2), width: laneW * 0.86 * grow, height: tileH * grow);
+          canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(tileH * 0.25)), tile);
+        }
+      }
+    case RhythmGame.jump:
+      final ground = box.bottom - h * 0.1;
+      final radius = math.min(w, h) * 0.07;
+      final beats = _beatsAround(audio, songUs - 4 * microsPerSecond, songUs + look + 4 * microsPerSecond);
+      var b0 = songUs - 500000;
+      var b1 = songUs + 500000;
+      for (var i = 0; i < beats.length - 1; i++) {
+        if (beats[i] <= songUs && songUs < beats[i + 1]) {
+          b0 = beats[i];
+          b1 = beats[i + 1];
+          break;
+        }
+      }
+      final u = ((songUs - b0) / math.max(1, b1 - b0)).clamp(0.0, 1.0);
+      final lift = 4 * u * (1 - u) * h * 0.55;
+      final squash = u < 0.08 || u > 0.92 ? 0.78 : 1.0;
+      canvas.drawLine(Offset(box.left, ground), Offset(box.right, ground), Paint()
+        ..color = color.withValues(alpha: color.a * 0.5)
+        ..strokeWidth = math.max(2.0, h / 160));
+      final dot = Paint()..color = accent;
+      for (final b in beats) {
+        final dx = (b - songUs) / look * (w / 2);
+        if (dx.abs() > w / 2) continue;
+        canvas.drawCircle(Offset(c.dx + dx, ground + radius * 0.6), radius * 0.18, dot);
+      }
+      final ballCenter = Offset(c.dx, ground - radius * squash - lift);
+      canvas.drawOval(
+        Rect.fromCenter(center: ballCenter, width: radius * 2 / squash, height: radius * 2 * squash),
+        Paint()..color = accent,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(c.dx, ground + 2), width: radius * (1.6 - lift / h), height: radius * 0.3),
+        Paint()..color = const Color(0x55000000),
+      );
+    case RhythmGame.runner:
+      final ground = box.bottom - h * 0.2;
+      final charX = box.left + w * 0.25;
+      final size0 = math.min(w, h) * 0.09;
+      final speed = w * 0.75 / look;
+      final stripe = Paint()
+        ..color = color.withValues(alpha: color.a * 0.25)
+        ..strokeWidth = math.max(1.5, h / 200);
+      canvas.drawLine(Offset(box.left, ground), Offset(box.right, ground), Paint()
+        ..color = color
+        ..strokeWidth = math.max(2.0, h / 150));
+      final stripeStep = w / 8;
+      final offset = (songUs * speed) % stripeStep;
+      for (var x = box.left - offset; x < box.right; x += stripeStep) {
+        if (x < box.left) continue;
+        canvas.drawLine(Offset(x, ground + h * 0.05), Offset(x - stripeStep * 0.3, ground + h * 0.12), stripe);
+      }
+      var jump = 0.0;
+      final obstacle = Paint()..color = color;
+      for (final o in _onsetsBetween(audio, songUs - 600000, songUs + look, minStrength)) {
+        final dt = o.timeUs - songUs;
+        final x = charX + dt * speed;
+        if (x > box.right || x < box.left - size0) continue;
+        final oh = h * (0.07 + 0.09 * o.strength);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(x - size0 * 0.35, ground - oh, size0 * 0.7, oh), Radius.circular(size0 * 0.12)),
+          obstacle,
+        );
+        if (dt.abs() < 260000) {
+          final uu = ((dt + 260000) / 520000).clamp(0.0, 1.0);
+          final k = 1 - uu;
+          jump = math.max(jump, 4 * k * (1 - k) * h * 0.32);
+        }
+      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(charX - size0 / 2, ground - size0 - jump, size0, size0),
+          Radius.circular(size0 * 0.25),
+        ),
+        Paint()..color = accent,
+      );
+  }
+  canvas.restore();
+}
+
 List<(int, int)> _wordRanges(String text, List<LyricWord> words, bool upper) {
   final hay = text;
   final out = <(int, int)>[];
@@ -742,6 +899,10 @@ Rect? layerBounds(ui.Size size, Layer layer, int timeUs, SceneImages images) {
       return _scaled(Rect.fromCenter(center: c, width: l.style.maxWidth * size.width, height: l.style.size * size.height * 2.6), c, t.scale);
     case EffectLayer():
       return Offset.zero & size;
+    case final RhythmLayer l:
+      final t = l.transform.at(local);
+      final c = Offset(t.x * size.width, t.y * size.height);
+      return _scaled(Rect.fromCenter(center: c, width: l.width * size.width, height: l.height * size.height), c, t.scale);
     case final VisualizerLayer l:
       final t = l.transform.at(local);
       final c = Offset(t.x * size.width, t.y * size.height);

@@ -19,6 +19,8 @@ enum LyricsMode { line, karaoke, words }
 
 enum EffectKind { grain, rain, snow, fog, lightLeak, vignette, dust }
 
+enum RhythmGame { tiles, jump, runner }
+
 class CanvasSpec {
   const CanvasSpec({required this.width, required this.height, required this.fps});
 
@@ -524,6 +526,86 @@ class EffectLayer extends Layer {
   int get hashCode => Object.hash(id, startUs, endUs, z, kind, intensity, speed, color, seed, transform);
 }
 
+class RhythmLayer extends Layer {
+  const RhythmLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    this.game = RhythmGame.tiles,
+    this.color = 0xFFF2F4F7,
+    this.accentColor = 0xFFFFD166,
+    this.lanes = 4,
+    this.lookaheadMs = 1400,
+    this.sensitivity = 0.5,
+    this.width = 0.9,
+    this.height = 0.6,
+    this.transform = Transform2D.centered,
+  });
+
+  final RhythmGame game;
+  final int color;
+  final int accentColor;
+  final int lanes;
+  final double lookaheadMs;
+  final double sensitivity;
+  final double width;
+  final double height;
+  final Transform2D transform;
+
+  RhythmLayer copyWith({
+    String? id,
+    int? startUs,
+    int? endUs,
+    int? z,
+    RhythmGame? game,
+    int? color,
+    int? accentColor,
+    int? lanes,
+    double? lookaheadMs,
+    double? sensitivity,
+    double? width,
+    double? height,
+    Transform2D? transform,
+  }) =>
+      RhythmLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        game: game ?? this.game,
+        color: color ?? this.color,
+        accentColor: accentColor ?? this.accentColor,
+        lanes: lanes ?? this.lanes,
+        lookaheadMs: lookaheadMs ?? this.lookaheadMs,
+        sensitivity: sensitivity ?? this.sensitivity,
+        width: width ?? this.width,
+        height: height ?? this.height,
+        transform: transform ?? this.transform,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RhythmLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.game == game &&
+      other.color == color &&
+      other.accentColor == accentColor &&
+      other.lanes == lanes &&
+      other.lookaheadMs == lookaheadMs &&
+      other.sensitivity == sensitivity &&
+      other.width == width &&
+      other.height == height &&
+      other.transform == transform;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, startUs, endUs, z, game, color, accentColor, lanes, lookaheadMs, sensitivity, width, height, transform);
+}
+
 class UnknownLayer extends Layer {
   const UnknownLayer({
     required super.id,
@@ -740,6 +822,14 @@ class Project {
           if (fx.speed.isNaN || fx.speed < 0 || fx.speed > 5) errors.add('layers.${fx.id}.speed: must be 0..5');
           if (fx.seed < 0 || fx.seed > 0x7fffffff) errors.add('layers.${fx.id}.seed: must be 0..2147483647');
           errors.addAll(fx.transform.validate('layers.${fx.id}.transform', fx.durationUs));
+        case final RhythmLayer r:
+          if (r.lanes < 2 || r.lanes > 6) errors.add('layers.${r.id}.lanes: must be 2..6');
+          if (r.lookaheadMs.isNaN || r.lookaheadMs < 300 || r.lookaheadMs > 5000) errors.add('layers.${r.id}.lookaheadMs: 300..5000');
+          if (r.sensitivity.isNaN || r.sensitivity < 0 || r.sensitivity > 1) errors.add('layers.${r.id}.sensitivity: 0..1');
+          if (r.width.isNaN || r.width <= 0 || r.width > 2 || r.height.isNaN || r.height <= 0 || r.height > 2) {
+            errors.add('layers.${r.id}: width and height must be 0..2');
+          }
+          errors.addAll(r.transform.validate('layers.${r.id}.transform', r.durationUs));
         case UnknownLayer():
           break;
       }

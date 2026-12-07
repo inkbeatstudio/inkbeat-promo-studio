@@ -214,6 +214,31 @@ Project projectFromJson(Map<String, Object?> input) {
           seed: l.optInteger('seed') ?? 1,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
+      case 'rhythm':
+        final gameName = l.optString('game') ?? 'tiles';
+        final game = RhythmGame.values.where((g) => g.name == gameName).firstOrNull;
+        if (game == null) {
+          layers.add(UnknownLayer(
+            id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
+          ));
+          break;
+        }
+        final rc = parseColor(l.optString('color') ?? '#F2F4F7');
+        final ra = parseColor(l.optString('accent') ?? '#FFD166');
+        if (rc == null) l.fail('color', 'expected #RRGGBB or #AARRGGBB');
+        if (ra == null) l.fail('accent', 'expected #RRGGBB or #AARRGGBB');
+        layers.add(RhythmLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          game: game,
+          color: rc ?? 0xFFF2F4F7,
+          accentColor: ra ?? 0xFFFFD166,
+          lanes: l.optInteger('lanes') ?? 4,
+          lookaheadMs: l.optNumber('lookaheadMs') ?? 1400,
+          sensitivity: l.optNumber('sensitivity') ?? 0.5,
+          width: l.optNumber('width') ?? 0.9,
+          height: l.optNumber('height') ?? 0.6,
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
+        ));
       default:
         layers.add(UnknownLayer(
           id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
@@ -350,6 +375,19 @@ Map<String, Object?> _layerToJson(Layer l) {
         'color': colorToHex(fx.color),
         'seed': fx.seed,
         'transform': fx.transform.toJson(),
+      },
+    final RhythmLayer r => <String, Object?>{
+        'type': 'rhythm',
+        ...common,
+        'game': r.game.name,
+        'color': colorToHex(r.color),
+        'accent': colorToHex(r.accentColor),
+        'lanes': r.lanes,
+        'lookaheadMs': r.lookaheadMs,
+        'sensitivity': r.sensitivity,
+        'width': r.width,
+        'height': r.height,
+        'transform': r.transform.toJson(),
       },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };

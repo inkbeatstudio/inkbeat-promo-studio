@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'app_services.dart';
+import 'editor/layer_panel.dart' show ColorRow;
+import 'fonts.dart';
 import 'settings.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -143,6 +145,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         key: const Key('updateCheckResult'),
                         style: t.bodyMedium?.copyWith(color: _check == _CheckState.failed ? c.danger : c.muted)),
                   ],
+                ]),
+                const SizedBox(height: Space.l),
+                section(s.brandKit, <Widget>[
+                  Text(s.brandKitHint, style: t.bodyMedium?.copyWith(color: c.muted)),
+                  const SizedBox(height: Space.m),
+                  TextFormField(
+                    key: const Key('brandName'),
+                    initialValue: _settings.brandKit.name,
+                    maxLength: 60,
+                    decoration: InputDecoration(labelText: s.brandName),
+                    onChanged: (v) => _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(name: v))),
+                  ),
+                  TextFormField(
+                    key: const Key('brandHandle'),
+                    initialValue: _settings.brandKit.handle,
+                    maxLength: 60,
+                    decoration: InputDecoration(labelText: s.brandHandle, hintText: '@inkbeat'),
+                    onChanged: (v) => _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(handle: v))),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: Key('brandFont-${_settings.brandKit.font}'),
+                    initialValue: fontByFamily(_settings.brandKit.font).family,
+                    decoration: InputDecoration(labelText: s.font),
+                    items: <DropdownMenuItem<String>>[
+                      for (final f in bundledFonts)
+                        DropdownMenuItem<String>(value: f.family, child: Text(f.family, style: TextStyle(fontFamily: f.family))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(font: v)));
+                    },
+                  ),
+                  ColorRow(
+                    label: s.textColor,
+                    color: _settings.brandKit.textColor,
+                    onChanged: (v) => _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(textColor: v))),
+                  ),
+                  ColorRow(
+                    label: s.accentColor,
+                    color: _settings.brandKit.accentColor,
+                    onChanged: (v) => _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(accentColor: v))),
+                  ),
+                  ColorRow(
+                    label: s.backgroundColor,
+                    color: _settings.brandKit.backgroundColor,
+                    onChanged: (v) => _set(_settings.copyWith(brandKit: _settings.brandKit.copyWith(backgroundColor: v))),
+                  ),
                 ]),
                 const SizedBox(height: Space.l),
                 section(s.storage, <Widget>[

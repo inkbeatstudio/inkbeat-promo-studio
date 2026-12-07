@@ -1,13 +1,16 @@
 library;
 
 export 'src/animation.dart';
+export 'src/campaign.dart';
 export 'src/codec.dart';
 export 'src/dsp.dart';
 export 'src/history.dart';
 export 'src/lyrics.dart';
+export 'src/marketing.dart';
 export 'src/model.dart';
 export 'src/names.dart';
 export 'src/package.dart';
+export 'src/qr.dart';
 export 'src/sha256.dart';
 export 'src/store.dart';
 export 'src/templates.dart';

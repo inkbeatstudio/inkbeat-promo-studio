@@ -32,7 +32,7 @@ Future<AudioFeatures?> readFeatureCache(ProjectStore store, Project project, Ass
   }
 }
 
-bool needsAudioFeatures(Project project) => project.layers.any((l) => l is VisualizerLayer);
+bool needsAudioFeatures(Project project) => project.layers.any((l) => l is VisualizerLayer || l is RhythmLayer);
 
 Future<AudioFeatures?> loadFeaturesForExport(ProjectStore store, Project project) async {
   if (!needsAudioFeatures(project)) return null;

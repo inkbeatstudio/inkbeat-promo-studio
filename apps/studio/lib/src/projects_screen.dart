@@ -129,7 +129,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       imageValidator: widget.services.imageValidator,
     );
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => EditorScreen(model: model),
+      builder: (_) => EditorScreen(model: model, brandKit: widget.settings.brandKit),
     ));
     await model.flush();
     final last = model.project;

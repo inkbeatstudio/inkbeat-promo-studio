@@ -643,6 +643,30 @@ class EditorModel extends ChangeNotifier {
     return id;
   }
 
+  String addRhythmLayer(RhythmGame game) {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, game.name);
+    final layer = RhythmLayer(
+      id: id,
+      startUs: 0,
+      endUs: _project.durationUs,
+      z: nextZ(_project),
+      game: game,
+      transform: const Transform2D(y: AnimatedValue(0.55)),
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  void updateSelectedRhythm(RhythmLayer Function(RhythmLayer r) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is RhythmLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+  }
+
+  void applyBrand(BrandKit kit) => edit((p) => applyBrandKit(p, kit));
+
   void updateSelectedEffect(EffectLayer Function(EffectLayer e) change, {String? group}) {
     final l = selectedLayer;
     if (l is EffectLayer) edit((p) => replaceLayer(p, change(l)), group: group);

@@ -54,7 +54,10 @@ $checks = @(
   @{ key = 'sync_1080_60s'; sync = $true; dark = $true },
   @{ key = 'trim_720_15s'; sync = $true; dark = $true },
   @{ key = 'cover_title_mp3_15s'; sync = $false; dark = $false },
-  @{ key = 'template_spectrum_15s'; sync = $false; dark = $false }
+  @{ key = 'template_spectrum_15s'; sync = $false; dark = $false },
+  @{ key = 'campaign_1'; sync = $false; dark = $false },
+  @{ key = 'campaign_2'; sync = $false; dark = $false },
+  @{ key = 'campaign_3'; sync = $false; dark = $false }
 )
 foreach ($c in $checks) {
   $entry = $null
