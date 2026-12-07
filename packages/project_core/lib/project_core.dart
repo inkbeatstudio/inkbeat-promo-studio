@@ -4,6 +4,7 @@ export 'src/animation.dart';
 export 'src/codec.dart';
 export 'src/dsp.dart';
 export 'src/history.dart';
+export 'src/lyrics.dart';
 export 'src/model.dart';
 export 'src/names.dart';
 export 'src/package.dart';

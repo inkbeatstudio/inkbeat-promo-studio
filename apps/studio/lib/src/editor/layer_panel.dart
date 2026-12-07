@@ -6,6 +6,7 @@ import '../fonts.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'editor_model.dart';
+import 'lyrics_editor.dart';
 import 'timeline_view.dart';
 
 const List<int> swatches = <int>[
@@ -98,7 +99,7 @@ class LayerPanel extends StatelessWidget {
           const SizedBox(height: Space.m),
           _TextContent(key: ValueKey<String>('text-${l.id}'), model: model, layer: l),
           const SizedBox(height: Space.m),
-          _TextStyleEditor(model: model, layer: l),
+          _TextStyleEditor(model: model, style: l.style, layerId: l.id),
         ],
         if (l is ShapeLayer) ...<Widget>[
           const SizedBox(height: Space.m),
@@ -127,6 +128,42 @@ class LayerPanel extends StatelessWidget {
             selected: <ImageMask>{l.mask},
             onSelectionChanged: (v) => model.setSelectedMask(v.first),
           ),
+          _SliderRow(
+            label: s.blur,
+            value: l.blur,
+            min: 0,
+            max: 1,
+            format: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => model.setSelectedBlur(v, group: 'blur-${l.id}'),
+            onEnd: model.endGroup,
+          ),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: <Widget>[
+              OutlinedButton.icon(
+                key: const Key('kenBurnsIn'),
+                onPressed: () => model.applyKenBurns(zoomIn: true),
+                icon: const Icon(Icons.zoom_in_map),
+                label: Text(s.kenBurnsIn),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => model.applyKenBurns(zoomIn: false),
+                icon: const Icon(Icons.zoom_out_map),
+                label: Text(s.kenBurnsOut),
+              ),
+            ],
+          ),
+        ],
+        if (l is LyricsLayer) ...<Widget>[
+          const SizedBox(height: Space.m),
+          LyricsEditor(key: ValueKey<String>('lyrics-${l.id}'), model: model, layer: l),
+          const SizedBox(height: Space.m),
+          _TextStyleEditor(model: model, style: l.style, layerId: l.id),
+        ],
+        if (l is EffectLayer) ...<Widget>[
+          const SizedBox(height: Space.m),
+          _EffectEditor(model: model, layer: l),
         ],
         if (l is VisualizerLayer) ...<Widget>[
           const SizedBox(height: Space.m),
@@ -189,15 +226,16 @@ class _TextContentState extends State<_TextContent> {
 }
 
 class _TextStyleEditor extends StatelessWidget {
-  const _TextStyleEditor({required this.model, required this.layer});
+  const _TextStyleEditor({required this.model, required this.style, required this.layerId});
 
   final EditorModel model;
-  final TextLayer layer;
+  final TextAppearance style;
+  final String layerId;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final st = layer.style;
+    final st = style;
     final font = fontByFamily(st.font);
     final weights = font.weights;
     final weight = nearestWeight(font, st.weight);
@@ -206,7 +244,7 @@ class _TextStyleEditor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         DropdownButtonFormField<String>(
-          key: Key('fontFamily-${layer.id}-${font.family}'),
+          key: Key('fontFamily-$layerId-${font.family}'),
           initialValue: font.family,
           decoration: InputDecoration(labelText: s.font),
           items: <DropdownMenuItem<String>>[
@@ -403,6 +441,64 @@ class _ShapeEditor extends StatelessWidget {
         ),
         if (layer.color2 != null)
           ColorRow(label: s.gradientEnd, color: layer.color2!, onChanged: (v) => upd((x) => x.copyWith(color2: v))),
+      ],
+    );
+  }
+}
+
+class _EffectEditor extends StatelessWidget {
+  const _EffectEditor({required this.model, required this.layer});
+
+  final EditorModel model;
+  final EffectLayer layer;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    void upd(EffectLayer Function(EffectLayer e) f, [String? group]) => model.updateSelectedEffect(f, group: group);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DropdownButtonFormField<EffectKind>(
+          key: Key('effectKind-${layer.id}-${layer.kind.name}'),
+          initialValue: layer.kind,
+          decoration: InputDecoration(labelText: s.effect),
+          items: <DropdownMenuItem<EffectKind>>[
+            for (final k in EffectKind.values) DropdownMenuItem<EffectKind>(value: k, child: Text(s.effectName(k.name))),
+          ],
+          onChanged: (k) {
+            if (k != null) upd((e) => e.copyWith(kind: k));
+          },
+        ),
+        _SliderRow(
+          label: s.intensity,
+          value: layer.intensity,
+          min: 0,
+          max: 1,
+          format: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => upd((e) => e.copyWith(intensity: v), 'fx-int'),
+          onEnd: model.endGroup,
+        ),
+        if (layer.kind != EffectKind.vignette && layer.kind != EffectKind.grain)
+          _SliderRow(
+            label: s.speed,
+            value: layer.speed,
+            min: 0,
+            max: 3,
+            format: (v) => '×${v.toStringAsFixed(1)}',
+            onChanged: (v) => upd((e) => e.copyWith(speed: v), 'fx-speed'),
+            onEnd: model.endGroup,
+          ),
+        if (layer.kind != EffectKind.vignette && layer.kind != EffectKind.grain)
+          ColorRow(label: s.fillColor, color: layer.color, onChanged: (v) => upd((e) => e.copyWith(color: v))),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => upd((e) => e.copyWith(seed: (e.seed + 1) % 0x7fffffff)),
+            icon: const Icon(Icons.casino_outlined),
+            label: Text(s.anotherVariant),
+          ),
+        ),
       ],
     );
   }

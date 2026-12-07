@@ -100,7 +100,8 @@
     "name": "Lyrics",
     "requirements": "Ручний tap sync, TXT/LRC/SRT/VTT, word timestamps, karaoke, optional Whisper",
     "acceptance": "Редагування таймінгів, імпорт/експорт roundtrip; спів перевіряється вручну",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "2026-12-07: шар «Текст пісні»: імпорт TXT/LRC (повтори тегів, offset, слова)/SRT/VTT (слова), експорт LRC/SRT/VTT, рівномірний розподіл, синхронізація натисканнями під час прослуховування (Enter), режими рядок/караоке/по словах, наступний рядок, стиль тексту. Whisper не включено (без мережі й моделей). Тести lyrics_test."
   },
   {
     "id": "F11",
@@ -108,7 +109,8 @@
     "name": "Motion cover",
     "requirements": "Pan zoom, grain, rain, fog, snow, light leaks, layered parallax",
     "acceptance": "Детермінований seed, обмеження спалахів, плавний цикл",
-    "status": "planned"
+    "status": "implemented (Windows), UNVERIFIED",
+    "evidence": "Ефекти-шари: зерно, дощ, сніг, туман, відблиски світла, віньєтка, пил (детерміновані, однакові в прев'ю й експорті); розмиття зображень; повільне наближення/віддалення одним кліком; шаблони Караоке і Мрія (розмитий фон + обкладинка = паралакс)."
   },
   {
     "id": "F12",

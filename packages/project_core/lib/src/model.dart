@@ -1,4 +1,5 @@
 import 'animation.dart';
+import 'lyrics.dart';
 import 'text_style.dart';
 import 'time.dart';
 
@@ -13,6 +14,10 @@ enum ImageFit { cover, contain }
 enum ImageMask { none, circle, rounded }
 
 enum VisualizerStyle { bars, mirror, circle, wave, pulse, progress }
+
+enum LyricsMode { line, karaoke, words }
+
+enum EffectKind { grain, rain, snow, fog, lightLeak, vignette, dust }
 
 class CanvasSpec {
   const CanvasSpec({required this.width, required this.height, required this.fps});
@@ -111,12 +116,14 @@ class ImageLayer extends Layer {
     this.fit = ImageFit.cover,
     this.transform = Transform2D.centered,
     this.mask = ImageMask.none,
+    this.blur = 0,
   });
 
   final String assetId;
   final ImageFit fit;
   final Transform2D transform;
   final ImageMask mask;
+  final double blur;
 
   ImageLayer copyWith({
     String? id,
@@ -127,6 +134,7 @@ class ImageLayer extends Layer {
     int? z,
     Transform2D? transform,
     ImageMask? mask,
+    double? blur,
   }) =>
       ImageLayer(
         id: id ?? this.id,
@@ -137,6 +145,7 @@ class ImageLayer extends Layer {
         fit: fit ?? this.fit,
         transform: transform ?? this.transform,
         mask: mask ?? this.mask,
+        blur: blur ?? this.blur,
       );
 
   @override
@@ -149,10 +158,11 @@ class ImageLayer extends Layer {
       other.assetId == assetId &&
       other.fit == fit &&
       other.transform == transform &&
-      other.mask == mask;
+      other.mask == mask &&
+      other.blur == blur;
 
   @override
-  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit, transform, mask);
+  int get hashCode => Object.hash(id, startUs, endUs, z, assetId, fit, transform, mask, blur);
 }
 
 class TextLayer extends Layer {
@@ -379,6 +389,141 @@ class VisualizerLayer extends Layer {
       attackMs, releaseMs, thickness, transform);
 }
 
+class LyricsLayer extends Layer {
+  const LyricsLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    this.lines = const <LyricLine>[],
+    this.mode = LyricsMode.karaoke,
+    this.style = const TextAppearance(size: 0.04, box: null, shadow: TextShadow()),
+    this.highlightColor = 0xFFFFD166,
+    this.showNext = true,
+    this.transform = const Transform2D(y: AnimatedValue(0.7)),
+  });
+
+  final List<LyricLine> lines;
+  final LyricsMode mode;
+  final TextAppearance style;
+  final int highlightColor;
+  final bool showNext;
+  final Transform2D transform;
+
+  LyricsLayer copyWith({
+    String? id,
+    int? startUs,
+    int? endUs,
+    int? z,
+    List<LyricLine>? lines,
+    LyricsMode? mode,
+    TextAppearance? style,
+    int? highlightColor,
+    bool? showNext,
+    Transform2D? transform,
+  }) =>
+      LyricsLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        lines: lines ?? this.lines,
+        mode: mode ?? this.mode,
+        style: style ?? this.style,
+        highlightColor: highlightColor ?? this.highlightColor,
+        showNext: showNext ?? this.showNext,
+        transform: transform ?? this.transform,
+      );
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! LyricsLayer ||
+        other.id != id ||
+        other.startUs != startUs ||
+        other.endUs != endUs ||
+        other.z != z ||
+        other.mode != mode ||
+        other.style != style ||
+        other.highlightColor != highlightColor ||
+        other.showNext != showNext ||
+        other.transform != transform ||
+        other.lines.length != lines.length) {
+      return false;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      if (other.lines[i] != lines[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, mode, style, highlightColor, showNext, transform, Object.hashAll(lines));
+}
+
+class EffectLayer extends Layer {
+  const EffectLayer({
+    required super.id,
+    required super.startUs,
+    required super.endUs,
+    required super.z,
+    this.kind = EffectKind.grain,
+    this.intensity = 0.5,
+    this.speed = 1,
+    this.color = 0xFFFFFFFF,
+    this.seed = 1,
+    this.transform = Transform2D.centered,
+  });
+
+  final EffectKind kind;
+  final double intensity;
+  final double speed;
+  final int color;
+  final int seed;
+  final Transform2D transform;
+
+  EffectLayer copyWith({
+    String? id,
+    int? startUs,
+    int? endUs,
+    int? z,
+    EffectKind? kind,
+    double? intensity,
+    double? speed,
+    int? color,
+    int? seed,
+    Transform2D? transform,
+  }) =>
+      EffectLayer(
+        id: id ?? this.id,
+        startUs: startUs ?? this.startUs,
+        endUs: endUs ?? this.endUs,
+        z: z ?? this.z,
+        kind: kind ?? this.kind,
+        intensity: intensity ?? this.intensity,
+        speed: speed ?? this.speed,
+        color: color ?? this.color,
+        seed: seed ?? this.seed,
+        transform: transform ?? this.transform,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is EffectLayer &&
+      other.id == id &&
+      other.startUs == startUs &&
+      other.endUs == endUs &&
+      other.z == z &&
+      other.kind == kind &&
+      other.intensity == intensity &&
+      other.speed == speed &&
+      other.color == color &&
+      other.seed == seed &&
+      other.transform == transform;
+
+  @override
+  int get hashCode => Object.hash(id, startUs, endUs, z, kind, intensity, speed, color, seed, transform);
+}
+
 class UnknownLayer extends Layer {
   const UnknownLayer({
     required super.id,
@@ -562,6 +707,7 @@ class Project {
             errors.add('layers.${img.id}.assetId: must reference an image asset');
           }
           errors.addAll(img.transform.validate('layers.${img.id}.transform', img.durationUs));
+          if (img.blur.isNaN || img.blur < 0 || img.blur > 1) errors.add('layers.${img.id}.blur: must be 0..1');
         case final TextLayer t:
           if (t.text.length > maxTextLength) errors.add('layers.${t.id}.text: too long');
           errors.addAll(t.transform.validate('layers.${t.id}.transform', t.durationUs));
@@ -585,6 +731,15 @@ class Project {
           }
           if (v.thickness.isNaN || v.thickness < 0.05 || v.thickness > 1) errors.add('layers.${v.id}.thickness: 0.05..1');
           errors.addAll(v.transform.validate('layers.${v.id}.transform', v.durationUs));
+        case final LyricsLayer ly:
+          errors.addAll(validateLyrics('layers.${ly.id}.lines', ly.lines));
+          errors.addAll(ly.style.validate('layers.${ly.id}.style'));
+          errors.addAll(ly.transform.validate('layers.${ly.id}.transform', ly.durationUs));
+        case final EffectLayer fx:
+          if (fx.intensity.isNaN || fx.intensity < 0 || fx.intensity > 1) errors.add('layers.${fx.id}.intensity: must be 0..1');
+          if (fx.speed.isNaN || fx.speed < 0 || fx.speed > 5) errors.add('layers.${fx.id}.speed: must be 0..5');
+          if (fx.seed < 0 || fx.seed > 0x7fffffff) errors.add('layers.${fx.id}.seed: must be 0..2147483647');
+          errors.addAll(fx.transform.validate('layers.${fx.id}.transform', fx.durationUs));
         case UnknownLayer():
           break;
       }

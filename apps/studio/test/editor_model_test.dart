@@ -300,4 +300,56 @@ void main() {
     await m.flush();
     m.dispose();
   });
+
+  test('lyrics layer: text, sync while listening, export; effects and Ken Burns', () async {
+    final m = await newModel(title: 'Пісня');
+    await m.importAudio(fakes.writeFile('a.wav', 100).path);
+    final id = m.addLyricsLayer(parseLyrics('Перший рядок\nДругий рядок\nТретій'));
+    final layer = findLayer(m.project, id)! as LyricsLayer;
+    expect(layer.lines.length, 3);
+    expect(layer.lines.every((l) => l.timed), isTrue);
+    expect(layer.lines.first.startUs, m.startUs);
+    m.setSelectedLyricsText('Перший рядок\nДругий рядок змінено\nТретій\nЧетвертий');
+    var l = findLayer(m.project, id)! as LyricsLayer;
+    expect(l.lines.length, 4);
+    expect(l.lines[1].timed, isTrue);
+    expect(l.lines[3].timed, isFalse);
+    m.startLyricsSync();
+    expect(m.lyricsSyncIndex, 0);
+    for (var i = 0; i < 4; i++) {
+      m.seek((2 + i * 3) * microsPerSecond);
+      m.stampNextLyric();
+    }
+    expect(m.lyricsSyncIndex, isNull);
+    l = findLayer(m.project, id)! as LyricsLayer;
+    expect(l.lines.map((x) => x.startUs), <int>[2, 5, 8, 11].map((v) => v * microsPerSecond + m.startUs));
+    expect(m.project.validate(), isEmpty);
+    expect(m.exportSelectedLyrics(LyricsFormat.lrc), contains('[00:05.00]Другий рядок змінено'));
+    expect(m.exportSelectedLyrics(LyricsFormat.srt), contains('00:00:08,000 --> 00:00:11,000'));
+    m.updateSelectedStyle((a) => a.copyWith(font: 'Caveat'));
+    expect((findLayer(m.project, id)! as LyricsLayer).style.font, 'Caveat');
+
+    final fx = m.addEffectLayer(EffectKind.snow);
+    m.updateSelectedEffect((e) => e.copyWith(intensity: 0.9, seed: 9));
+    expect((findLayer(m.project, fx)! as EffectLayer).seed, 9);
+
+    await m.importCover(fakes.writeFile('c.png', 300).path);
+    m.select('cover');
+    m.applyKenBurns(zoomIn: true);
+    m.setSelectedBlur(0.4);
+    final cover = findLayer(m.project, 'cover')! as ImageLayer;
+    expect(cover.transform.scale.keys.length, 2);
+    expect(cover.blur, 0.4);
+    expect(m.project.validate(), isEmpty);
+
+    m.applyTemplateById('karaoke');
+    final lyr = m.project.layers.whereType<LyricsLayer>().single;
+    expect(lyr.lines.length, 4);
+    m.applyTemplateById('dreamy');
+    expect(m.project.layers.whereType<LyricsLayer>().length, 1);
+    expect(m.project.layers.whereType<EffectLayer>().length, 4);
+    expect(m.project.validate(), isEmpty);
+    await m.flush();
+    m.dispose();
+  });
 }

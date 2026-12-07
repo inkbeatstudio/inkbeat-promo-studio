@@ -203,6 +203,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       return KeyEventResult.handled;
     }
     if (e is KeyRepeatEvent) return KeyEventResult.ignored;
+    if ((k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) && model.lyricsSyncIndex != null) {
+      model.stampNextLyric();
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.space) {
       unawaited(_togglePlay());
       return KeyEventResult.handled;
@@ -503,6 +507,29 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     onPressed: atLimit ? null : model.addVisualizerLayer,
                     icon: const Icon(Icons.graphic_eq),
                     label: Text(s.addVisualizer),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('addLyricsLayer'),
+                    onPressed: atLimit ? null : () => model.addLyricsLayer(const <LyricLine>[]),
+                    icon: const Icon(Icons.lyrics_outlined),
+                    label: Text(s.addLyrics),
+                  ),
+                  PopupMenuButton<EffectKind>(
+                    key: const Key('addEffectLayer'),
+                    enabled: !atLimit,
+                    tooltip: s.addEffect,
+                    onSelected: model.addEffectLayer,
+                    itemBuilder: (_) => <PopupMenuEntry<EffectKind>>[
+                      for (final k in EffectKind.values)
+                        PopupMenuItem<EffectKind>(key: Key('effect-${k.name}'), value: k, child: Text(s.effectName(k.name))),
+                    ],
+                    child: IgnorePointer(
+                      child: OutlinedButton.icon(
+                        onPressed: atLimit ? null : () {},
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: Text(s.addEffect),
+                      ),
+                    ),
                   ),
                   OutlinedButton.icon(
                     key: const Key('addImageLayer'),

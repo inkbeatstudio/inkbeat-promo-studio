@@ -1,4 +1,5 @@
 import 'animation.dart';
+import 'lyrics.dart';
 import 'model.dart';
 import 'text_style.dart';
 import 'time.dart';
@@ -15,6 +16,7 @@ class TemplateInput {
     required this.durationUs,
     this.coverAssetId,
     this.label = '',
+    this.lyrics = const <LyricLine>[],
   });
 
   final String title;
@@ -22,14 +24,16 @@ class TemplateInput {
   final int durationUs;
   final String? coverAssetId;
   final String label;
+  final List<LyricLine> lyrics;
 }
 
 class ProjectTemplate {
-  const ProjectTemplate(this.id, this.build, {this.needsCover = false});
+  const ProjectTemplate(this.id, this.build, {this.needsCover = false, this.handlesLyrics = false});
 
   final String id;
   final List<Layer> Function(TemplateInput input) build;
   final bool needsCover;
+  final bool handlesLyrics;
 }
 
 const int _ms = 1000;
@@ -520,6 +524,95 @@ final List<ProjectTemplate> projectTemplates = <ProjectTemplate>[
       ),
     ]);
   }),
+  ProjectTemplate('karaoke', (i) {
+    final d = i.durationUs;
+    return _compact(<Layer?>[
+      _background(d, 0xFF0A0B0E),
+      if (i.coverAssetId != null)
+        ImageLayer(
+          id: 'backdrop',
+          startUs: 0,
+          endUs: d,
+          z: 2,
+          assetId: i.coverAssetId!,
+          blur: 0.7,
+          transform: Transform2D(scale: _ramp(1.15, 1.25, 0, d, easing: Easing.linear), opacity: const AnimatedValue(0.6)),
+        ),
+      ShapeLayer(id: 'shade', startUs: 0, endUs: d, z: 3, color: 0x660A0B0E),
+      if (i.coverAssetId != null)
+        ImageLayer(
+          id: 'cover',
+          startUs: 0,
+          endUs: d,
+          z: 10,
+          assetId: i.coverAssetId!,
+          fit: ImageFit.contain,
+          mask: ImageMask.rounded,
+          transform: Transform2D(y: const AnimatedValue(0.27), scale: _ramp(0.4, 0.42, 0, d, easing: Easing.linear)),
+        ),
+      _title(
+        i,
+        const TextAppearance(weight: 700, size: 0.032, box: null),
+        const Transform2D(y: AnimatedValue(0.47)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(weight: 400, size: 0.022, color: 0xFFA7AFBD, box: null, letterSpacing: 0.1, uppercase: true),
+        const Transform2D(y: AnimatedValue(0.505)),
+      ),
+      LyricsLayer(
+        id: 'lyrics',
+        startUs: 0,
+        endUs: d,
+        z: 45,
+        lines: i.lyrics,
+        style: const TextAppearance(font: 'Montserrat', weight: 900, size: 0.045, box: null, shadow: TextShadow(), maxWidth: 0.88),
+        highlightColor: 0xFFFFD166,
+        transform: const Transform2D(y: AnimatedValue(0.68)),
+      ),
+    ]);
+  }, handlesLyrics: true),
+  ProjectTemplate('dreamy', (i) {
+    final d = i.durationUs;
+    return _compact(<Layer?>[
+      _background(d, 0xFF1D1B2E, 0xFF0B0A12),
+      if (i.coverAssetId != null)
+        ImageLayer(
+          id: 'backdrop',
+          startUs: 0,
+          endUs: d,
+          z: 2,
+          assetId: i.coverAssetId!,
+          blur: 0.85,
+          transform: Transform2D(scale: _ramp(1.2, 1.32, 0, d, easing: Easing.linear), opacity: const AnimatedValue(0.75)),
+        ),
+      if (i.coverAssetId != null)
+        ImageLayer(
+          id: 'cover',
+          startUs: 0,
+          endUs: d,
+          z: 10,
+          assetId: i.coverAssetId!,
+          fit: ImageFit.contain,
+          mask: ImageMask.rounded,
+          transform: Transform2D(y: const AnimatedValue(0.4), scale: _ramp(0.64, 0.7, 0, d, easing: Easing.easeOut)),
+        ),
+      EffectLayer(id: 'leak', startUs: 0, endUs: d, z: 20, kind: EffectKind.lightLeak, intensity: 0.5, speed: 1, color: 0xFFFF9A5A, seed: 3),
+      EffectLayer(id: 'dust', startUs: 0, endUs: d, z: 21, kind: EffectKind.dust, intensity: 0.5, speed: 1, seed: 5),
+      EffectLayer(id: 'grain', startUs: 0, endUs: d, z: 22, kind: EffectKind.grain, intensity: 0.35, seed: 7),
+      EffectLayer(id: 'vignette', startUs: 0, endUs: d, z: 23, kind: EffectKind.vignette, intensity: 0.55),
+      _title(
+        i,
+        const TextAppearance(font: 'Playfair Display', weight: 700, size: 0.046, box: null, shadow: TextShadow()),
+        Transform2D(y: const AnimatedValue(0.73), opacity: _fadeIn(d, delay: 500 * _ms, length: 1200 * _ms)),
+      ),
+      _artist(
+        i,
+        const TextAppearance(size: 0.024, weight: 400, color: 0xFFE9E3D6, box: null, letterSpacing: 0.25, uppercase: true),
+        Transform2D(y: const AnimatedValue(0.78), opacity: _fadeIn(d, delay: 900 * _ms, length: 1200 * _ms)),
+      ),
+    ]);
+  }),
 ];
 
 ProjectTemplate? templateById(String id) {
@@ -534,16 +627,24 @@ Project applyTemplate(Project p, ProjectTemplate template, {String label = ''}) 
   for (final l in p.layers) {
     if (l is ImageLayer && l.id == 'cover') coverId = l.assetId;
   }
+  for (final l in p.layers) {
+    if (coverId == null && l is ImageLayer && l.id == 'backdrop') coverId = l.assetId;
+  }
   coverId ??= p.assets.where((a) => a.type == AssetType.image).firstOrNull?.id;
   final titleText = p.layers.whereType<TextLayer>().where((l) => l.id == 'title').firstOrNull?.text ?? p.title;
+  final existingLyrics = p.layers.whereType<LyricsLayer>().where((l) => l.lines.isNotEmpty).firstOrNull?.lines ?? const <LyricLine>[];
   final input = TemplateInput(
     title: titleText,
     artist: p.artist,
     durationUs: p.durationUs,
     coverAssetId: coverId,
     label: label,
+    lyrics: existingLyrics,
   );
-  final keep = <Layer>[for (final l in p.layers) if (l is UnknownLayer) l];
+  final keep = <Layer>[
+    for (final l in p.layers)
+      if (l is UnknownLayer || (l is LyricsLayer && !template.handlesLyrics)) l,
+  ];
   final built = <Layer>[
     for (final l in template.build(input)) copyLayer(l, transform: transformOf(l)?.shifted(0, durationUs: l.durationUs)),
   ];

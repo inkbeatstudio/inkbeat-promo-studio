@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show TextSelection;
 import 'package:project_core/project_core.dart';
 
 const String syncFlashLayerType = 'sync_flash';
@@ -55,7 +56,7 @@ bool isStaticScene(Project project) {
   for (final layer in project.layers) {
     if (layer is UnknownLayer) return false;
     if (layer.startUs > 0 || layer.endUs < project.durationUs) return false;
-    if (layer is VisualizerLayer) return false;
+    if (layer is VisualizerLayer || layer is LyricsLayer || layer is EffectLayer) return false;
     if (transformOf(layer)?.isAnimated ?? false) return false;
   }
   return true;
@@ -109,11 +110,15 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
     switch (layer) {
       case final ImageLayer l:
         final image = images.byAssetId[l.assetId];
-        if (image != null) _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)), l.mask);
+        if (image != null) _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)), l.mask, l.blur);
       case final TextLayer l:
         paintTextLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
       case final ShapeLayer l:
         paintShapeLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
+      case final LyricsLayer l:
+        paintLyrics(canvas, size, l, l.transform.at(l.localTime(timeUs)), (project.audio?.sourceStartUs ?? 0) + timeUs);
+      case final EffectLayer l:
+        paintEffect(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs));
       case final VisualizerLayer l:
         paintVisualizer(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs),
             (project.audio?.sourceStartUs ?? 0) + timeUs, audio);
@@ -133,7 +138,7 @@ void _applyTransform(ui.Canvas canvas, ui.Offset pivot, ResolvedTransform t) {
   canvas.translate(-pivot.dx, -pivot.dy);
 }
 
-void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, ResolvedTransform t, ImageMask mask) {
+void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, ResolvedTransform t, ImageMask mask, double blur) {
   final opacity = t.opacity.clamp(0.0, 1.0);
   if (opacity <= 0) return;
   final iw = image.width.toDouble();
@@ -165,7 +170,13 @@ void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, R
     Paint()
       ..filterQuality = FilterQuality.high
       ..isAntiAlias = true
-      ..color = Color.fromRGBO(255, 255, 255, opacity),
+      ..color = Color.fromRGBO(255, 255, 255, opacity)
+      ..imageFilter = blur > 0
+          ? ui.ImageFilter.blur(
+              sigmaX: blur * math.min(size.width, size.height) / 25 / math.max(t.scale, 0.05),
+              sigmaY: blur * math.min(size.width, size.height) / 25 / math.max(t.scale, 0.05),
+            )
+          : null,
   );
   canvas.restore();
 }
@@ -343,6 +354,240 @@ void paintVisualizer(
   canvas.restore();
 }
 
+double _hash01(int seed, int i, int k) {
+  var x = (seed * 73856093) ^ (i * 19349663) ^ (k * 83492791);
+  x &= 0x7fffffff;
+  x = ((x ^ (x >> 13)) * 1274126177) & 0x7fffffff;
+  x ^= x >> 16;
+  return (x & 0xffffff) / 0x1000000;
+}
+
+double _frac(double v) => v - v.floorToDouble();
+
+void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransform t, int localUs) {
+  final opacity = (t.opacity * fx.intensity).clamp(0.0, 1.0);
+  if (opacity <= 0 && fx.kind != EffectKind.grain) return;
+  final w = size.width;
+  final h = size.height;
+  final sec = localUs / microsPerSecond * fx.speed;
+  final base = Color(fx.color);
+  final unit = math.max(1.0, math.min(w, h) / 540);
+  switch (fx.kind) {
+    case EffectKind.grain:
+      final frame = localUs ~/ 41667;
+      final count = (fx.intensity * 1800 * (w * h) / (1080 * 1920)).round().clamp(0, 6000);
+      if (count == 0) return;
+      final light = Float32List(count * 2);
+      final dark = Float32List(count * 2);
+      for (var i = 0; i < count; i++) {
+        light[i * 2] = _hash01(fx.seed + frame, i, 1) * w;
+        light[i * 2 + 1] = _hash01(fx.seed + frame, i, 2) * h;
+        dark[i * 2] = _hash01(fx.seed + frame, i, 3) * w;
+        dark[i * 2 + 1] = _hash01(fx.seed + frame, i, 4) * h;
+      }
+      final a = 0.22 * fx.intensity * t.opacity;
+      canvas.drawRawPoints(ui.PointMode.points, light, Paint()
+        ..strokeWidth = unit * 1.4
+        ..color = Color.fromRGBO(255, 255, 255, a));
+      canvas.drawRawPoints(ui.PointMode.points, dark, Paint()
+        ..strokeWidth = unit * 1.4
+        ..color = Color.fromRGBO(0, 0, 0, a));
+    case EffectKind.rain:
+      final count = (40 + 260 * fx.intensity).round();
+      final paint = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = unit * 1.6
+        ..color = base.withValues(alpha: base.a * 0.45 * t.opacity);
+      for (var i = 0; i < count; i++) {
+        final v = 0.8 + 0.6 * _hash01(fx.seed, i, 2);
+        final y = _frac(_hash01(fx.seed, i, 1) + sec * v * 1.3);
+        final x = _frac(_hash01(fx.seed, i, 0) + y * 0.12);
+        final len = h * (0.025 + 0.035 * _hash01(fx.seed, i, 3));
+        final p = Offset(x * w, y * h);
+        canvas.drawLine(p, p - Offset(len * 0.12, len), paint);
+      }
+    case EffectKind.snow:
+      final count = (30 + 220 * fx.intensity).round();
+      final paint = Paint()..isAntiAlias = true;
+      for (var i = 0; i < count; i++) {
+        final r = _hash01(fx.seed, i, 2);
+        final y = _frac(_hash01(fx.seed, i, 1) + sec * 0.07 * (0.5 + r));
+        final x = _frac(_hash01(fx.seed, i, 0) + 0.015 * math.sin(sec * 1.3 + i));
+        paint.color = base.withValues(alpha: base.a * (0.45 + 0.45 * r) * t.opacity);
+        canvas.drawCircle(Offset(x * w, y * h), unit * (1.2 + 3.2 * r), paint);
+      }
+    case EffectKind.dust:
+      final count = (12 + 70 * fx.intensity).round();
+      final paint = Paint()..isAntiAlias = true;
+      for (var i = 0; i < count; i++) {
+        final r = _hash01(fx.seed, i, 2);
+        final x = _frac(_hash01(fx.seed, i, 0) + sec * 0.012 * (r - 0.5));
+        final y = _frac(_hash01(fx.seed, i, 1) - sec * 0.01 * (0.3 + r));
+        final tw = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(sec * 2.2 + i * 1.7));
+        paint.color = base.withValues(alpha: base.a * tw * t.opacity);
+        canvas.drawCircle(Offset(x * w, y * h), unit * (0.8 + 1.8 * r), paint);
+      }
+    case EffectKind.fog:
+      for (var i = 0; i < 6; i++) {
+        final cx = (_frac(_hash01(fx.seed, i, 0) + sec * 0.012 * (0.5 + _hash01(fx.seed, i, 3))) * 1.6 - 0.3) * w;
+        final cy = (0.25 + 0.7 * _hash01(fx.seed, i, 1)) * h;
+        final radius = (0.45 + 0.4 * _hash01(fx.seed, i, 2)) * w;
+        final c = Offset(cx, cy);
+        canvas.drawCircle(
+          c,
+          radius,
+          Paint()
+            ..shader = ui.Gradient.radial(c, radius, <Color>[
+              base.withValues(alpha: base.a * 0.28 * opacity),
+              base.withValues(alpha: 0),
+            ]),
+        );
+      }
+    case EffectKind.lightLeak:
+      for (var i = 0; i < 3; i++) {
+        final phase = sec * 0.05 * (0.6 + 0.4 * _hash01(fx.seed, i, 3)) + _hash01(fx.seed, i, 0);
+        final cx = (math.sin(phase * 2 * math.pi) * 0.6 + 0.5) * w;
+        final cy = (0.15 + 0.7 * _hash01(fx.seed, i, 1)) * h;
+        final radius = (0.5 + 0.4 * _hash01(fx.seed, i, 2)) * w;
+        final pulse = 0.6 + 0.4 * math.sin(sec * 0.7 + i * 2.1);
+        final c = Offset(cx, cy);
+        canvas.drawCircle(
+          c,
+          radius,
+          Paint()
+            ..blendMode = BlendMode.screen
+            ..shader = ui.Gradient.radial(c, radius, <Color>[
+              base.withValues(alpha: base.a * 0.45 * opacity * pulse),
+              base.withValues(alpha: 0),
+            ]),
+        );
+      }
+    case EffectKind.vignette:
+      final rect = Offset.zero & size;
+      final radius = math.sqrt(w * w + h * h) / 2;
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            rect.center,
+            radius,
+            <Color>[const Color(0x00000000), const Color(0x00000000), Color.fromRGBO(0, 0, 0, 0.9 * opacity)],
+            <double>[0, 0.55, 1],
+          ),
+      );
+  }
+}
+
+List<(int, int)> _wordRanges(String text, List<LyricWord> words, bool upper) {
+  final hay = text;
+  final out = <(int, int)>[];
+  var cursor = 0;
+  for (final w in words) {
+    final needle = upper ? w.text.toUpperCase() : w.text;
+    var at = hay.indexOf(needle, cursor);
+    if (at < 0) at = cursor;
+    final end = math.min(hay.length, at + needle.length);
+    out.add((at, end));
+    cursor = end;
+  }
+  return out;
+}
+
+void paintLyrics(ui.Canvas canvas, ui.Size size, LyricsLayer layer, ResolvedTransform t, int songUs) {
+  final idx = activeLyricIndex(layer.lines, songUs);
+  if (idx == null) return;
+  final line = layer.lines[idx];
+  final a = layer.style;
+  final upper = a.uppercase;
+  final text = upper ? line.text.toUpperCase() : line.text;
+  if (text.isEmpty) return;
+  const fadeUs = 150000;
+  final fadeIn = ((songUs - line.startUs) / fadeUs).clamp(0.0, 1.0);
+  final fadeOut = ((line.endUs - songUs) / fadeUs).clamp(0.0, 1.0);
+  final opacity = (t.opacity * math.min(fadeIn, fadeOut)).clamp(0.0, 1.0);
+  if (opacity <= 0) return;
+  final fontSize = a.size * size.height;
+  final baseStyle = textStyleFor(a, size.height);
+  final words = line.effectiveWords();
+  final ranges = _wordRanges(text, words, upper);
+  TextSpan span;
+  if (layer.mode == LyricsMode.words && words.isNotEmpty) {
+    final children = <TextSpan>[];
+    var cursor = 0;
+    for (var i = 0; i < ranges.length; i++) {
+      final (s0, e0) = ranges[i];
+      if (s0 > cursor) children.add(TextSpan(text: text.substring(cursor, s0)));
+      final shown = words[i].startUs <= songUs;
+      children.add(TextSpan(text: text.substring(s0, e0), style: shown ? null : const TextStyle(color: Color(0x00000000), shadows: <Shadow>[])));
+      cursor = e0;
+    }
+    if (cursor < text.length) children.add(TextSpan(text: text.substring(cursor)));
+    span = TextSpan(style: baseStyle, children: children);
+  } else {
+    span = TextSpan(text: text, style: baseStyle);
+  }
+  final maxW = math.max(1.0, size.width * a.maxWidth);
+  final painter = TextPainter(text: span, textAlign: _align(a.align), textDirection: TextDirection.ltr, maxLines: 3, ellipsis: '…')
+    ..layout(maxWidth: maxW);
+  final center = Offset(t.x * size.width, t.y * size.height);
+  final origin = center - Offset(painter.width / 2, painter.height / 2);
+  canvas.save();
+  _applyTransform(canvas, center, t);
+  canvas.saveLayer(Rect.fromCenter(center: center, width: size.width * 2, height: size.height), Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+  final box = a.box;
+  if (box != null) {
+    final padV = box.padding * fontSize;
+    final panel = Rect.fromLTWH(origin.dx - padV * 1.5, origin.dy - padV, painter.width + padV * 3, painter.height + padV * 2);
+    canvas.drawRRect(RRect.fromRectAndRadius(panel, Radius.circular(box.radius * fontSize)), Paint()..color = Color(box.color));
+  }
+  painter.paint(canvas, origin);
+  if (layer.mode == LyricsMode.karaoke && words.isNotEmpty) {
+    final clip = Path();
+    for (var i = 0; i < ranges.length; i++) {
+      final w = words[i];
+      if (w.startUs > songUs) break;
+      final (s0, e0) = ranges[i];
+      if (e0 <= s0) continue;
+      final f = w.endUs <= songUs ? 1.0 : ((songUs - w.startUs) / math.max(1, w.endUs - w.startUs)).clamp(0.0, 1.0);
+      for (final b in painter.getBoxesForSelection(TextSelection(baseOffset: s0, extentOffset: e0))) {
+        clip.addRect(Rect.fromLTRB(origin.dx + b.left, origin.dy + b.top - fontSize * 0.2, origin.dx + b.left + (b.right - b.left) * f,
+            origin.dy + b.bottom + fontSize * 0.2));
+      }
+    }
+    final hl = TextPainter(
+      text: TextSpan(text: text, style: textStyleFor(a.copyWith(color: layer.highlightColor), size.height, withShadow: false)),
+      textAlign: _align(a.align),
+      textDirection: TextDirection.ltr,
+      maxLines: 3,
+      ellipsis: '…',
+    )..layout(maxWidth: maxW);
+    canvas.save();
+    canvas.clipPath(clip);
+    hl.paint(canvas, origin);
+    canvas.restore();
+    hl.dispose();
+  }
+  if (layer.showNext && idx + 1 < layer.lines.length) {
+    final next = layer.lines[idx + 1];
+    final nextText = upper ? next.text.toUpperCase() : next.text;
+    final np = TextPainter(
+      text: TextSpan(text: nextText, style: textStyleFor(a.copyWith(size: a.size * 0.75), size.height)),
+      textAlign: _align(a.align),
+      textDirection: TextDirection.ltr,
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: maxW);
+    final nextOrigin = Offset(center.dx - np.width / 2, origin.dy + painter.height + fontSize * 0.5);
+    canvas.saveLayer(Rect.fromLTWH(nextOrigin.dx - 4, nextOrigin.dy - 4, np.width + 8, np.height + 8), Paint()..color = const Color(0x73000000));
+    np.paint(canvas, nextOrigin);
+    canvas.restore();
+    np.dispose();
+  }
+  canvas.restore();
+  canvas.restore();
+  painter.dispose();
+}
+
 TextAlign _align(TextAlignment a) => switch (a) {
       TextAlignment.left => TextAlign.left,
       TextAlignment.center => TextAlign.center,
@@ -491,6 +736,12 @@ Rect? layerBounds(ui.Size size, Layer layer, int timeUs, SceneImages images) {
       final t = l.transform.at(local);
       final c = Offset(t.x * size.width, t.y * size.height);
       return _scaled(Rect.fromCenter(center: c, width: l.width * size.width, height: l.height * size.height), c, t.scale);
+    case final LyricsLayer l:
+      final t = l.transform.at(local);
+      final c = Offset(t.x * size.width, t.y * size.height);
+      return _scaled(Rect.fromCenter(center: c, width: l.style.maxWidth * size.width, height: l.style.size * size.height * 2.6), c, t.scale);
+    case EffectLayer():
+      return Offset.zero & size;
     case final VisualizerLayer l:
       final t = l.transform.at(local);
       final c = Offset(t.x * size.width, t.y * size.height);
@@ -505,6 +756,7 @@ String? hitTestLayer(ui.Size size, Project project, int timeUs, Offset point, Sc
   for (final l in layers) {
     final r = layerBounds(size, l, timeUs, images);
     if (r == null) continue;
+    if (l is EffectLayer) continue;
     if ((l is ImageLayer && l.mask == ImageMask.none) || (l is ShapeLayer && l.width >= 0.98 && l.height >= 0.98)) {
       if (r.contains(point)) return l.id;
       continue;

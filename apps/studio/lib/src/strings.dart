@@ -231,6 +231,8 @@ class S {
         'player' => _t('Плеєр', 'Player'),
         'waveform' => _t('Хвиля', 'Waveform'),
         'spectrum' => _t('Спектр', 'Spectrum'),
+        'karaoke' => _t('Караоке', 'Karaoke'),
+        'dreamy' => _t('Мрія', 'Dreamy'),
         _ => id,
       };
 
@@ -351,4 +353,46 @@ class S {
   String get bestFragments => _t('Найкращі фрагменти', 'Best fragments');
   String get bestFragmentsHint => _t('Знайдено за енергією, повторами і ритмом. Натисніть, щоб вибрати.',
       'Found by energy, repetition and rhythm. Tap to use one.');
+
+  String get addLyrics => _t('Текст пісні', 'Lyrics');
+  String get addEffect => _t('Ефект', 'Effect');
+  String get effect => _t('Ефект', 'Effect');
+  String effectName(String n) => switch (n) {
+        'grain' => _t('Зерно плівки', 'Film grain'),
+        'rain' => _t('Дощ', 'Rain'),
+        'snow' => _t('Сніг', 'Snow'),
+        'fog' => _t('Туман', 'Fog'),
+        'lightLeak' => _t('Відблиски світла', 'Light leaks'),
+        'vignette' => _t('Віньєтка', 'Vignette'),
+        'dust' => _t('Пил і іскри', 'Dust and sparkles'),
+        _ => n,
+      };
+  String get intensity => _t('Сила', 'Intensity');
+  String get speed => _t('Швидкість', 'Speed');
+  String get anotherVariant => _t('Інший варіант', 'Another variation');
+  String get blur => _t('Розмиття', 'Blur');
+  String get kenBurnsIn => _t('Повільне наближення', 'Slow zoom in');
+  String get kenBurnsOut => _t('Повільне віддалення', 'Slow zoom out');
+  String savedTo(String path) => _t('Збережено: $path', 'Saved: $path');
+
+  String get lyricsFiles => _t('Тексти пісень', 'Lyrics');
+  String get lyricsImportFailed => _t('Не вдалося прочитати файл тексту. Підтримуються TXT, LRC, SRT, VTT у UTF-8.',
+      'Could not read the lyrics file. TXT, LRC, SRT and VTT in UTF-8 are supported.');
+  String get lyricsModeLine => _t('Рядок', 'Line');
+  String get lyricsModeKaraoke => _t('Караоке', 'Karaoke');
+  String get lyricsModeWords => _t('По словах', 'Word by word');
+  String get lyricsShowNext => _t('Показувати наступний рядок', 'Show the next line');
+  String get highlightColor => _t('Колір підсвічування', 'Highlight color');
+  String get lyricsText => _t('Текст (кожен рядок — окремо)', 'Lyrics (one line per row)');
+  String get lyricsTextHint => _t('Час рядків зберігається, якщо змінити лише слова.', 'Timings are kept when you only change words.');
+  String lyricsTimed(int timed, int total) => _t('З часом: $timed з $total рядків', 'Timed: $timed of $total lines');
+  String get lyricsImport => _t('Імпорт TXT/LRC/SRT/VTT', 'Import TXT/LRC/SRT/VTT');
+  String get lyricsDistribute => _t('Розподілити рівномірно', 'Spread evenly');
+  String get lyricsSync => _t('Синхронізувати під час прослуховування', 'Sync while listening');
+  String lyricsSyncProgress(int n, int total) => _t('Рядок $n з $total', 'Line $n of $total');
+  String get lyricsSyncHint => _t(
+      'Увімкніть «Слухати фрагмент» і натискайте Enter або кнопку нижче на початку кожного рядка.',
+      'Start playback and press Enter or the button below when each line begins.');
+  String get lyricsStamp => _t('Почався цей рядок', 'This line starts now');
+  String get lyricsSyncStop => _t('Завершити', 'Finish');
 }

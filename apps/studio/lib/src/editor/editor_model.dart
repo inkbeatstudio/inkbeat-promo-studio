@@ -509,6 +509,161 @@ class EditorModel extends ChangeNotifier {
   void updateSelectedStyle(TextAppearance Function(TextAppearance s) change, {String? group}) {
     final l = selectedLayer;
     if (l is TextLayer) edit((p) => replaceLayer(p, l.copyWith(style: change(l.style))), group: group);
+    if (l is LyricsLayer) edit((p) => replaceLayer(p, l.copyWith(style: change(l.style))), group: group);
+  }
+
+  int get songPlayheadUs => startUs + _playheadUs;
+
+  int? _syncIndex;
+
+  int? get lyricsSyncIndex {
+    final l = selectedLayer;
+    if (l is! LyricsLayer || _syncIndex == null || _syncIndex! >= l.lines.length) return null;
+    return _syncIndex;
+  }
+
+  void startLyricsSync() {
+    final l = selectedLayer;
+    if (l is! LyricsLayer || l.lines.isEmpty) return;
+    _syncIndex = 0;
+    _notify();
+  }
+
+  void stopLyricsSync() {
+    if (_syncIndex == null) return;
+    _syncIndex = null;
+    endGroup();
+    _notify();
+  }
+
+  void stampNextLyric() {
+    final i = lyricsSyncIndex;
+    if (i == null) return;
+    stampSelectedLyric(i);
+    final l = selectedLayer;
+    _syncIndex = l is LyricsLayer && i + 1 < l.lines.length ? i + 1 : null;
+    if (_syncIndex == null) endGroup();
+    _notify();
+  }
+
+  List<LyricLine> _timedForFragment(List<LyricLine> lines) {
+    if (lines.isEmpty || lines.every((l) => l.timed)) return lines;
+    if (lines.any((l) => l.timed)) return lines;
+    return distributeLines(lines, startUs, startUs + fragmentUs);
+  }
+
+  String addLyricsLayer(List<LyricLine> lines) {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, 'lyrics');
+    final layer = LyricsLayer(
+      id: id,
+      startUs: 0,
+      endUs: _project.durationUs,
+      z: nextZ(_project),
+      lines: List<LyricLine>.unmodifiable(_timedForFragment(lines)),
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  void updateSelectedLyrics(LyricsLayer Function(LyricsLayer l) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is LyricsLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+  }
+
+  void setSelectedLyricsText(String text) {
+    final l = selectedLayer;
+    if (l is! LyricsLayer) return;
+    final rows = parseTxt(text);
+    final next = <LyricLine>[
+      for (var i = 0; i < rows.length; i++)
+        if (i < l.lines.length && l.lines[i].timed)
+          LyricLine(l.lines[i].startUs, l.lines[i].endUs, rows[i].text, rows[i].text == l.lines[i].text ? l.lines[i].words : const <LyricWord>[])
+        else
+          rows[i],
+    ];
+    updateSelectedLyrics((x) => x.copyWith(lines: List<LyricLine>.unmodifiable(next)), group: 'lyrics-text-${l.id}');
+  }
+
+  void replaceSelectedLyrics(List<LyricLine> lines) {
+    final l = selectedLayer;
+    if (l is LyricsLayer) {
+      updateSelectedLyrics((x) => x.copyWith(lines: List<LyricLine>.unmodifiable(_timedForFragment(lines))));
+    } else {
+      addLyricsLayer(lines);
+    }
+  }
+
+  void distributeSelectedLyrics() {
+    final l = selectedLayer;
+    if (l is! LyricsLayer || l.lines.isEmpty) return;
+    updateSelectedLyrics((x) => x.copyWith(lines: List<LyricLine>.unmodifiable(distributeLines(x.lines, startUs, startUs + fragmentUs))));
+  }
+
+  void stampSelectedLyric(int index) {
+    final l = selectedLayer;
+    if (l is! LyricsLayer) return;
+    updateSelectedLyrics((x) => x.copyWith(lines: List<LyricLine>.unmodifiable(stampLine(x.lines, index, songPlayheadUs))),
+        group: 'lyrics-sync-${l.id}');
+  }
+
+  String exportSelectedLyrics(LyricsFormat format) {
+    final l = selectedLayer;
+    if (l is! LyricsLayer) return '';
+    return switch (format) {
+      LyricsFormat.lrc => toLrc(l.lines, title: titleText, artist: _project.artist),
+      LyricsFormat.srt => toSrt(l.lines),
+      LyricsFormat.vtt => toVtt(l.lines),
+      LyricsFormat.txt => l.lines.map((x) => x.text).join('\n'),
+    };
+  }
+
+  String addEffectLayer(EffectKind kind) {
+    if (_project.layers.length >= maxLayers) return '';
+    final id = uniqueLayerId(_project, kind.name);
+    final layer = EffectLayer(
+      id: id,
+      startUs: 0,
+      endUs: _project.durationUs,
+      z: nextZ(_project),
+      kind: kind,
+      color: switch (kind) {
+        EffectKind.lightLeak => 0xFFFF9A5A,
+        EffectKind.fog => 0xFFD8DCE3,
+        _ => 0xFFFFFFFF,
+      },
+      intensity: kind == EffectKind.vignette ? 0.6 : 0.5,
+      seed: _project.layers.length + 1,
+    );
+    _apply(addLayer(_project, layer));
+    _selectedId = id;
+    _notify();
+    return id;
+  }
+
+  void updateSelectedEffect(EffectLayer Function(EffectLayer e) change, {String? group}) {
+    final l = selectedLayer;
+    if (l is EffectLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+  }
+
+  void setSelectedBlur(double blur, {String? group}) {
+    final l = selectedLayer;
+    if (l is ImageLayer) edit((p) => replaceLayer(p, l.copyWith(blur: blur.clamp(0.0, 1.0))), group: group);
+  }
+
+  void applyKenBurns({required bool zoomIn}) {
+    final l = selectedLayer;
+    if (l is! ImageLayer) return;
+    final d = l.durationUs;
+    final from = zoomIn ? 1.0 : 1.15;
+    final to = zoomIn ? 1.15 : 1.0;
+    final s0 = l.transform.scale.value;
+    final scale = AnimatedValue(s0 * to, <Keyframe>[Keyframe(0, s0 * from, easing: Easing.linear), Keyframe(d, s0 * to)]);
+    final x0 = l.transform.x.value;
+    final x = AnimatedValue(x0, <Keyframe>[Keyframe(0, x0 - 0.015, easing: Easing.linear), Keyframe(d, x0 + 0.015)]);
+    edit((p) => replaceLayer(p, l.copyWith(transform: l.transform.withProperty(AnimProperty.scale, scale).withProperty(AnimProperty.x, x))));
   }
 
   void updateSelectedShape(ShapeLayer Function(ShapeLayer s) change, {String? group}) {

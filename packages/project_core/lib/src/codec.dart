@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'animation.dart';
+import 'lyrics.dart';
 import 'model.dart';
 import 'text_style.dart';
 import 'time.dart';
@@ -121,6 +122,7 @@ Project projectFromJson(Map<String, Object?> input) {
           id: id, startUs: startUs, endUs: endUs, z: z,
           assetId: l.string('assetId'), fit: fit ?? ImageFit.cover,
           mask: ImageMask.values.where((m) => m.name == (l.optString('mask') ?? 'none')).firstOrNull ?? ImageMask.none,
+          blur: l.optNumber('blur') ?? 0,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
       case 'text':
@@ -175,6 +177,41 @@ Project projectFromJson(Map<String, Object?> input) {
           attackMs: l.optNumber('attackMs') ?? 30,
           releaseMs: l.optNumber('releaseMs') ?? 220,
           thickness: l.optNumber('thickness') ?? 0.6,
+          transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
+        ));
+      case 'lyrics':
+        final modeName = l.optString('mode') ?? 'karaoke';
+        final hl = parseColor(l.optString('highlight') ?? '#FFD166');
+        if (hl == null) l.fail('highlight', 'expected #RRGGBB or #AARRGGBB');
+        layers.add(LyricsLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          lines: lyricsFromJson(l.json['lines'], (m) => l.fail('lines', m)),
+          mode: LyricsMode.values.where((m) => m.name == modeName).firstOrNull ?? LyricsMode.karaoke,
+          style: l.json.containsKey('style')
+              ? TextAppearance.fromJson(l.json['style'], (m) => l.fail('style', m))
+              : const TextAppearance(size: 0.04, box: null, shadow: TextShadow()),
+          highlightColor: hl ?? 0xFFFFD166,
+          showNext: l.json['showNext'] != false,
+          transform: Transform2D.fromJson(l.json['transform'], const Transform2D(y: AnimatedValue(0.7)), (m) => l.fail('transform', m)),
+        ));
+      case 'effect':
+        final kindName = l.optString('kind') ?? 'grain';
+        final kind = EffectKind.values.where((k) => k.name == kindName).firstOrNull;
+        if (kind == null) {
+          layers.add(UnknownLayer(
+            id: id, startUs: startUs, endUs: endUs, z: z, type: type, raw: Map<String, Object?>.of(l.json),
+          ));
+          break;
+        }
+        final fxc = parseColor(l.optString('color') ?? '#FFFFFF');
+        if (fxc == null) l.fail('color', 'expected #RRGGBB or #AARRGGBB');
+        layers.add(EffectLayer(
+          id: id, startUs: startUs, endUs: endUs, z: z,
+          kind: kind,
+          intensity: l.optNumber('intensity') ?? 0.5,
+          speed: l.optNumber('speed') ?? 1,
+          color: fxc ?? 0xFFFFFFFF,
+          seed: l.optInteger('seed') ?? 1,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
         ));
       default:
@@ -258,6 +295,7 @@ Map<String, Object?> _layerToJson(Layer l) {
         'assetId': i.assetId,
         'fit': i.fit.name,
         if (i.mask != ImageMask.none) 'mask': i.mask.name,
+        if (i.blur > 0) 'blur': i.blur,
         'transform': i.transform.toJson(),
       },
     final TextLayer t => <String, Object?>{
@@ -292,6 +330,26 @@ Map<String, Object?> _layerToJson(Layer l) {
         'releaseMs': v.releaseMs,
         'thickness': v.thickness,
         'transform': v.transform.toJson(),
+      },
+    final LyricsLayer ly => <String, Object?>{
+        'type': 'lyrics',
+        ...common,
+        'mode': ly.mode.name,
+        'highlight': colorToHex(ly.highlightColor),
+        'showNext': ly.showNext,
+        'style': ly.style.toJson(),
+        'transform': ly.transform.toJson(),
+        'lines': <Object?>[for (final line in ly.lines) line.toJson()],
+      },
+    final EffectLayer fx => <String, Object?>{
+        'type': 'effect',
+        ...common,
+        'kind': fx.kind.name,
+        'intensity': fx.intensity,
+        'speed': fx.speed,
+        'color': colorToHex(fx.color),
+        'seed': fx.seed,
+        'transform': fx.transform.toJson(),
       },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };

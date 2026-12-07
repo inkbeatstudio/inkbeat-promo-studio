@@ -30,6 +30,8 @@ Transform2D? transformOf(Layer l) => switch (l) {
       final TextLayer t => t.transform,
       final ShapeLayer sh => sh.transform,
       final VisualizerLayer v => v.transform,
+      final LyricsLayer ly => ly.transform,
+      final EffectLayer fx => fx.transform,
       UnknownLayer() => null,
     };
 
@@ -38,6 +40,8 @@ Layer copyLayer(Layer l, {String? id, int? startUs, int? endUs, int? z, Transfor
       final TextLayer t => t.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final ShapeLayer sh => sh.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final VisualizerLayer v => v.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
+      final LyricsLayer ly => ly.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
+      final EffectLayer fx => fx.copyWith(id: id, startUs: startUs, endUs: endUs, z: z, transform: transform),
       final UnknownLayer u => u.copyWith(id: id, startUs: startUs, endUs: endUs, z: z),
     };
 
