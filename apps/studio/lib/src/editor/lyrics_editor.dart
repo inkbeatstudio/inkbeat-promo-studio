@@ -5,13 +5,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
-import '../folders.dart';
+import '../platform/platform_files.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'editor_model.dart';
 import 'layer_panel.dart';
-
-const List<String> lyricsExtensions = <String>['txt', 'lrc', 'srt', 'vtt'];
 
 String decodeTextFile(List<int> bytes) {
   try {
@@ -53,7 +51,7 @@ class _LyricsEditorState extends State<LyricsEditor> {
 
   Future<void> _import() async {
     final s = S.of(context);
-    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.lyricsFiles, extensions: lyricsExtensions)]);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[lyricsTypeGroup(s.lyricsFiles)]);
     if (file == null || !mounted) return;
     try {
       final bytes = await File(file.path).readAsBytes();
@@ -70,17 +68,17 @@ class _LyricsEditorState extends State<LyricsEditor> {
   Future<void> _export(LyricsFormat format) async {
     final s = S.of(context);
     final base = sanitizeFileName(widget.model.titleText.trim().isEmpty ? 'lyrics' : widget.model.titleText.trim());
-    final location = await getSaveLocation(
-      suggestedName: '$base.${format.name}',
-      initialDirectory: documentsDirectory(),
-      acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: format.name.toUpperCase(), extensions: <String>[format.name])],
+    final path = await chooseSavePath(
+      baseName: base,
+      extension: format.name,
+      label: format.name.toUpperCase(),
+      initialDirectory: defaultDocumentsDirectory(),
     );
-    if (location == null || !mounted) return;
-    var path = location.path;
-    if (!path.toLowerCase().endsWith('.${format.name}')) path = '$path.${format.name}';
+    if (path == null || !mounted) return;
     try {
       await File(path).writeAsString(widget.model.exportSelectedLyrics(format), flush: true);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.savedTo(path))));
+      await deliverSavedFile(path);
     } on FileSystemException {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.saveFailed)));
     }

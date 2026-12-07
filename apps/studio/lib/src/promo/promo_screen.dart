@@ -1,13 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
 import '../editor/editor_model.dart';
-import '../folders.dart';
+import '../platform/platform_files.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -102,17 +101,8 @@ class _PromoScreenState extends State<PromoScreen> {
     if (mounted) _snack(S.of(context).copied);
   }
 
-  Future<String?> _savePath(String name, String ext) async {
-    final location = await getSaveLocation(
-      suggestedName: '$name.$ext',
-      initialDirectory: documentsDirectory(),
-      acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: ext.toUpperCase(), extensions: <String>[ext])],
-    );
-    if (location == null) return null;
-    var path = location.path;
-    if (!path.toLowerCase().endsWith('.$ext')) path = '$path.$ext';
-    return path;
-  }
+  Future<String?> _savePath(String name, String ext) =>
+      chooseSavePath(baseName: name, extension: ext, label: ext.toUpperCase(), initialDirectory: defaultDocumentsDirectory());
 
   String get _baseName => sanitizeFileName(m.titleText.trim().isEmpty ? 'InkBeat' : m.titleText.trim());
 
@@ -135,6 +125,7 @@ class _PromoScreenState extends State<PromoScreen> {
       final text = ics ? postPlanToIcs(plan, uidSeed: m.project.id) : postPlanToCsv(plan);
       await File(path).writeAsString(text, flush: true);
       if (mounted) _snack(s.savedTo(path));
+      await deliverSavedFile(path);
     } on FileSystemException {
       if (mounted) _snack(s.saveFailed);
     }
@@ -158,7 +149,12 @@ class _PromoScreenState extends State<PromoScreen> {
       image.dispose();
       if (png == null) throw const FileSystemException('png');
       await File(path).writeAsBytes(png.buffer.asUint8List(), flush: true);
-      if (mounted) _snack(s.savedTo(path));
+      if (isMobilePlatform) {
+        final g = await saveToGallery(path, image: true);
+        if (mounted) _snack(g == GallerySave.saved ? s.savedToGallery : s.savedTo(path));
+      } else if (mounted) {
+        _snack(s.savedTo(path));
+      }
     } on Exception {
       if (mounted) _snack(s.saveFailed);
     }

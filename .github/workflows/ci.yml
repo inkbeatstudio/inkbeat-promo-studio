@@ -46,6 +46,14 @@ jobs:
         shell: bash
         working-directory: apps/studio
         run: bash ../../tools/ci/run.sh app_pub_get flutter pub get
+      - name: generated files
+        shell: bash
+        run: |
+          d="$(git diff -- apps/studio/pubspec.lock apps/studio/windows/flutter apps/studio/ios apps/studio/android packages/project_core/pubspec.lock)"
+          if [ -n "$d" ]; then
+            printf '%s' "$d" > /tmp/gen.diff
+            python3 -c "import sys;d=open('/tmp/gen.diff').read();print('::notice title=generated diff::'+d.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
+          fi
       - name: analyze
         shell: bash
         working-directory: apps/studio

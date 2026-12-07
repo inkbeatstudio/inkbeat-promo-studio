@@ -103,7 +103,8 @@ Future<ui.Image> decodeImageForCanvas(Uint8List bytes, int canvasWidth, int canv
 Future<ui.Image> decodeImageFile(File file, int canvasWidth, int canvasHeight) async =>
     decodeImageForCanvas(await file.readAsBytes(), canvasWidth, canvasHeight);
 
-void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, SceneImages images, {SceneAudio? audio}) {
+void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, SceneImages images,
+    {SceneAudio? audio, bool saver = false}) {
   final timeUs = project.canvas.fps.frameStartUs(frame);
   final full = Offset.zero & size;
   canvas.save();
@@ -114,7 +115,9 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
     switch (layer) {
       case final ImageLayer l:
         final image = images.byAssetId[l.assetId];
-        if (image != null) _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)), l.mask, l.blur);
+        if (image != null) {
+          _paintImage(canvas, size, image, l.fit, l.transform.at(l.localTime(timeUs)), l.mask, l.blur, saver: saver);
+        }
       case final TextLayer l:
         paintTextLayer(canvas, size, l, l.transform.at(l.localTime(timeUs)));
       case final ShapeLayer l:
@@ -122,7 +125,7 @@ void paintFrame(ui.Canvas canvas, ui.Size size, Project project, int frame, Scen
       case final LyricsLayer l:
         paintLyrics(canvas, size, l, l.transform.at(l.localTime(timeUs)), (project.audio?.sourceStartUs ?? 0) + timeUs);
       case final EffectLayer l:
-        paintEffect(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs));
+        paintEffect(canvas, size, l, l.transform.at(l.localTime(timeUs)), l.localTime(timeUs), saver: saver);
       case final RhythmLayer l:
         paintRhythm(canvas, size, l, l.transform.at(l.localTime(timeUs)), (project.audio?.sourceStartUs ?? 0) + timeUs, audio);
       case final VisualizerLayer l:
@@ -144,7 +147,8 @@ void _applyTransform(ui.Canvas canvas, ui.Offset pivot, ResolvedTransform t) {
   canvas.translate(-pivot.dx, -pivot.dy);
 }
 
-void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, ResolvedTransform t, ImageMask mask, double blur) {
+void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, ResolvedTransform t, ImageMask mask, double blur,
+    {bool saver = false}) {
   final opacity = t.opacity.clamp(0.0, 1.0);
   if (opacity <= 0) return;
   final iw = image.width.toDouble();
@@ -174,10 +178,10 @@ void _paintImage(ui.Canvas canvas, ui.Size size, ui.Image image, ImageFit fit, R
     Rect.fromLTWH(0, 0, iw, ih),
     dst,
     Paint()
-      ..filterQuality = FilterQuality.high
+      ..filterQuality = saver ? FilterQuality.low : FilterQuality.high
       ..isAntiAlias = true
       ..color = Color.fromRGBO(255, 255, 255, opacity)
-      ..imageFilter = blur > 0
+      ..imageFilter = blur > 0 && !saver
           ? ui.ImageFilter.blur(
               sigmaX: blur * math.min(size.width, size.height) / 25 / math.max(t.scale, 0.05),
               sigmaY: blur * math.min(size.width, size.height) / 25 / math.max(t.scale, 0.05),
@@ -370,7 +374,8 @@ double _hash01(int seed, int i, int k) {
 
 double _frac(double v) => v - v.floorToDouble();
 
-void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransform t, int localUs) {
+void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransform t, int localUs, {bool saver = false}) {
+  final density = saver ? 0.45 : 1.0;
   final opacity = (t.opacity * fx.intensity).clamp(0.0, 1.0);
   if (opacity <= 0 && fx.kind != EffectKind.grain) return;
   final w = size.width;
@@ -381,7 +386,7 @@ void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransfo
   switch (fx.kind) {
     case EffectKind.grain:
       final frame = localUs ~/ 41667;
-      final count = (fx.intensity * 1800 * (w * h) / (1080 * 1920)).round().clamp(0, 6000);
+      final count = (fx.intensity * 1800 * density * (w * h) / (1080 * 1920)).round().clamp(0, 6000);
       if (count == 0) return;
       final light = Float32List(count * 2);
       final dark = Float32List(count * 2);
@@ -399,7 +404,7 @@ void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransfo
         ..strokeWidth = unit * 1.4
         ..color = Color.fromRGBO(0, 0, 0, a));
     case EffectKind.rain:
-      final count = (40 + 260 * fx.intensity).round();
+      final count = ((40 + 260 * fx.intensity) * density).round();
       final paint = Paint()
         ..strokeCap = StrokeCap.round
         ..strokeWidth = unit * 1.6
@@ -413,7 +418,7 @@ void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransfo
         canvas.drawLine(p, p - Offset(len * 0.12, len), paint);
       }
     case EffectKind.snow:
-      final count = (30 + 220 * fx.intensity).round();
+      final count = ((30 + 220 * fx.intensity) * density).round();
       final paint = Paint()..isAntiAlias = true;
       for (var i = 0; i < count; i++) {
         final r = _hash01(fx.seed, i, 2);
@@ -423,7 +428,7 @@ void paintEffect(ui.Canvas canvas, ui.Size size, EffectLayer fx, ResolvedTransfo
         canvas.drawCircle(Offset(x * w, y * h), unit * (1.2 + 3.2 * r), paint);
       }
     case EffectKind.dust:
-      final count = (12 + 70 * fx.intensity).round();
+      final count = ((12 + 70 * fx.intensity) * density).round();
       final paint = Paint()..isAntiAlias = true;
       for (var i = 0; i < count; i++) {
         final r = _hash01(fx.seed, i, 2);

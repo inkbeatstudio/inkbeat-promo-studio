@@ -5,6 +5,7 @@ import 'package:project_core/project_core.dart';
 
 import 'editor/editor_model.dart';
 import 'media/waveform.dart';
+import 'platform/platform_files.dart';
 import 'render/scene_renderer.dart';
 import 'settings.dart';
 import 'update/updater.dart';
@@ -19,7 +20,9 @@ Directory? portableDataRoot() {
 }
 
 Directory defaultDataRoot() {
-  final portable = portableDataRoot();
+  final mobile = mobileDataRoot();
+  if (mobile != null) return mobile;
+  final portable = isMobilePlatform ? null : portableDataRoot();
   if (portable != null) return portable;
   final sep = Platform.pathSeparator;
   if (Platform.isWindows) {
@@ -45,7 +48,7 @@ class AppServices {
 
   factory AppServices.production() {
     final data = defaultDataRoot();
-    final updater = Updater();
+    final updater = Platform.isWindows ? Updater() : null;
     return AppServices(
       store: ProjectStore(Directory('${data.path}${Platform.pathSeparator}projects')),
       analyzer: (path) => Isolate.run(() => analyzeAudioFile(path)),
@@ -54,9 +57,9 @@ class AppServices {
         image.dispose();
       },
       settings: SettingsStore(File('${data.path}${Platform.pathSeparator}settings.json')),
-      fetchRelease: updater.fetchLatest,
+      fetchRelease: updater?.fetchLatest,
       updater: updater,
-      portable: portableDataRoot() != null,
+      portable: !isMobilePlatform && portableDataRoot() != null,
     );
   }
 

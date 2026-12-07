@@ -115,6 +115,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ]),
                 const SizedBox(height: Space.l),
+                section(s.performance, <Widget>[
+                  Text(s.performanceHint, style: t.bodyMedium?.copyWith(color: c.muted)),
+                  const SizedBox(height: Space.m),
+                  SegmentedButton<PreviewQuality>(
+                    key: const Key('previewQuality'),
+                    showSelectedIcon: false,
+                    segments: <ButtonSegment<PreviewQuality>>[
+                      ButtonSegment<PreviewQuality>(value: PreviewQuality.auto, label: Text(s.perfAuto)),
+                      ButtonSegment<PreviewQuality>(value: PreviewQuality.quality, label: Text(s.perfQuality)),
+                      ButtonSegment<PreviewQuality>(value: PreviewQuality.saver, label: Text(s.perfSaver)),
+                    ],
+                    selected: <PreviewQuality>{_settings.previewQuality},
+                    onSelectionChanged: (v) => _set(_settings.copyWith(previewQuality: v.first)),
+                  ),
+                  const SizedBox(height: Space.s),
+                  Text(
+                    switch (_settings.previewQuality) {
+                      PreviewQuality.auto => s.perfAutoHint,
+                      PreviewQuality.quality => s.perfQualityHint,
+                      PreviewQuality.saver => s.perfSaverHint,
+                    },
+                    style: t.bodySmall?.copyWith(color: c.muted),
+                  ),
+                ]),
+                if (widget.services.fetchRelease != null) ...<Widget>[
+                const SizedBox(height: Space.l),
                 section(s.updates, <Widget>[
                   SwitchListTile(
                     key: const Key('checkUpdatesSwitch'),
@@ -146,6 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: t.bodyMedium?.copyWith(color: _check == _CheckState.failed ? c.danger : c.muted)),
                   ],
                 ]),
+                ],
                 const SizedBox(height: Space.l),
                 section(s.brandKit, <Widget>[
                   Text(s.brandKitHint, style: t.bodyMedium?.copyWith(color: c.muted)),

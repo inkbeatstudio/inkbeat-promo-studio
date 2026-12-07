@@ -133,6 +133,10 @@ class _ExportDialogState extends State<_ExportDialog> {
               Text(label, style: TextStyle(color: c.muted)),
               const SizedBox(height: Space.xs),
               Text(_shortName(widget.outputPath), maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (Platform.isAndroid || Platform.isIOS) ...<Widget>[
+                const SizedBox(height: Space.s),
+                Text(s.exportKeepOpen, style: TextStyle(color: c.muted, fontSize: 12)),
+              ],
             ],
           ),
         ),

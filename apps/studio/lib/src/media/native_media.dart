@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'audio_pipeline.dart';
@@ -30,11 +31,20 @@ class MediaException implements Exception {
 class NativeMedia {
   NativeMedia._(this._lib);
 
-  static const String libraryName = 'inkbeat_media.dll';
+  static String get libraryName {
+    if (Platform.isAndroid) return 'libinkbeat_media.so';
+    if (Platform.isIOS) return '(process)';
+    return 'inkbeat_media.dll';
+  }
+
+  static NativeMedia? _cached;
 
   static NativeMedia open() {
+    final cached = _cached;
+    if (cached != null) return cached;
     try {
-      return NativeMedia._(DynamicLibrary.open(libraryName));
+      final lib = Platform.isIOS ? DynamicLibrary.process() : DynamicLibrary.open(libraryName);
+      return _cached = NativeMedia._(lib);
     } on ArgumentError catch (e) {
       throw MediaException('Cannot load $libraryName: $e');
     }

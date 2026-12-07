@@ -9,7 +9,7 @@ import 'about_screen.dart';
 import 'app_services.dart';
 import 'editor/editor_model.dart';
 import 'editor/editor_screen.dart';
-import 'folders.dart';
+import 'platform/platform_files.dart';
 import 'help_screen.dart';
 import 'logo.dart';
 import 'settings.dart';
@@ -130,7 +130,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       imageValidator: widget.services.imageValidator,
     );
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => EditorScreen(model: model, brandKit: widget.settings.brandKit),
+      builder: (_) => EditorScreen(model: model, brandKit: widget.settings.brandKit, previewQuality: widget.settings.previewQuality),
     ));
     await model.flush();
     final last = model.project;
@@ -244,28 +244,30 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Future<void> _exportPackage(ProjectSummary item) async {
     final s = S.of(context);
     final base = sanitizeFileName(item.title.trim().isEmpty ? 'InkBeat' : item.title.trim());
-    final location = await getSaveLocation(
-      suggestedName: '$base.$packageExtension',
-      initialDirectory: documentsDirectory(),
-      acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.packageType, extensions: const <String>[packageExtension])],
+    final path = await chooseSavePath(
+      baseName: base,
+      extension: packageExtension,
+      label: s.packageType,
+      initialDirectory: defaultDocumentsDirectory(),
     );
-    if (location == null || !mounted) return;
-    var path = location.path;
-    if (!path.toLowerCase().endsWith('.$packageExtension')) path = '$path.$packageExtension';
+    if (path == null || !mounted) return;
     final rootPath = _store.root.path;
     final id = item.id;
     final ok = await _guard(s.packing, () async {
       await _exportInBackground(rootPath, id, path);
       return true;
     }, failure: s.packageExportFailed);
-    if (ok == true && mounted) _snack(s.packageSaved(path));
+    if (ok == true && mounted) {
+      _snack(s.packageSaved(path));
+      await deliverSavedFile(path);
+    }
   }
 
   Future<void> _importPackage() async {
     final s = S.of(context);
     final file = await openFile(
-      initialDirectory: documentsDirectory(),
-      acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.packageType, extensions: const <String>[packageExtension])],
+      initialDirectory: defaultDocumentsDirectory(),
+      acceptedTypeGroups: <XTypeGroup>[dataTypeGroup(s.packageType, packageExtension)],
     );
     if (file == null || !mounted) return;
     final rootPath = _store.root.path;

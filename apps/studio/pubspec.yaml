@@ -12,6 +12,9 @@ dependencies:
   project_core:
     path: ../../packages/project_core
   file_selector: 1.1.0
+  gal: 3.0.1
+  path_provider: 2.1.6
+  share_plus: 13.3.1
 
 dev_dependencies:
   flutter_test:

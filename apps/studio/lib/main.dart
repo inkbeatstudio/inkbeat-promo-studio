@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'src/app_services.dart';
 import 'src/fonts.dart';
+import 'src/platform/platform_files.dart';
 import 'src/projects_screen.dart';
 import 'src/settings.dart';
 import 'src/theme.dart';
@@ -9,6 +10,7 @@ import 'src/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
+  await initPlatformFolders();
   final services = AppServices.production();
   final settings = await services.settings.load();
   runApp(InkBeatApp(services: services, initialSettings: settings));

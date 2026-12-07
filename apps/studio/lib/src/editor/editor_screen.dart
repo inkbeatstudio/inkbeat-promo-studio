@@ -9,11 +9,12 @@ import 'package:flutter/services.dart';
 import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
 import '../export/exporter.dart';
-import '../folders.dart';
 import '../media/native_media.dart';
+import '../platform/platform_files.dart';
 import '../promo/campaign_screen.dart';
 import '../promo/promo_screen.dart';
 import '../render/scene_renderer.dart';
+import '../settings.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'editor_model.dart';
@@ -24,14 +25,17 @@ import 'template_gallery.dart';
 import 'timeline_view.dart';
 import 'waveform_view.dart';
 
-const List<String> audioExtensions = <String>['mp3', 'wav', 'm4a', 'aac', 'flac', 'wma'];
-const List<String> imageExtensions = <String>['png', 'jpg', 'jpeg', 'webp', 'bmp'];
-
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, required this.model, this.brandKit = const BrandKit()});
+  const EditorScreen({
+    super.key,
+    required this.model,
+    this.brandKit = const BrandKit(),
+    this.previewQuality = PreviewQuality.auto,
+  });
 
   final EditorModel model;
   final BrandKit brandKit;
+  final PreviewQuality previewQuality;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -54,6 +58,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   String _fragmentKey = '';
   double _pps = 60;
   bool _zoomTouched = false;
+  bool _autoSaver = false;
+  final _CostMeter _paintCost = _CostMeter();
+  final _CostMeter _frameCost = _CostMeter();
 
   EditorModel get model => widget.model;
 
@@ -67,11 +74,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     model.addListener(_onModel);
     model.loadWaveform();
     _reloadImages();
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
   }
 
   @override
   void dispose() {
     model.removeListener(_onModel);
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _ticker.dispose();
     _player.dispose();
     _title.dispose();
@@ -112,12 +121,38 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (mounted) setState(() {});
   }
 
+  bool get _saver =>
+      widget.previewQuality == PreviewQuality.saver || (widget.previewQuality == PreviewQuality.auto && _autoSaver);
+
+  bool get _compact => MediaQuery.sizeOf(context).width < 600;
+
+  void _onTimings(List<ui.FrameTiming> timings) {
+    if (!_watchCost) return;
+    for (final t in timings) {
+      if (_frameCost.add(t.rasterDuration.inMicroseconds + t.buildDuration.inMicroseconds) > 26000) _enableSaver();
+    }
+  }
+
+  void _onPaintCost(int micros) {
+    if (_watchCost && _paintCost.add(micros) > 14000) _enableSaver();
+  }
+
+  bool get _watchCost => _playing && widget.previewQuality == PreviewQuality.auto && !_autoSaver;
+
+  void _enableSaver() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _autoSaver) return;
+      setState(() => _autoSaver = true);
+      _reloadImages();
+    });
+  }
+
   String _imageKey() {
     final ids = <String>{
       for (final l in model.project.layers.whereType<ImageLayer>()) l.assetId,
     }.toList()
       ..sort();
-    return ids.join('|');
+    return '${_saver ? 's' : 'q'}|${ids.join('|')}';
   }
 
   Future<void> _reloadImages() async {
@@ -126,7 +161,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _imagesKey = key;
     final project = model.project;
     try {
-      final images = await loadSceneImages(project, model.store, maxWidth: 540, maxHeight: 960);
+      final images = await loadSceneImages(project, model.store, maxWidth: _saver ? 360 : 540, maxHeight: _saver ? 640 : 960);
       if (!mounted || _imagesKey != key) {
         images.dispose();
         return;
@@ -265,7 +300,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   Future<void> _addImageLayer() async {
     final s = S.of(context);
-    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.addImage, extensions: imageExtensions)]);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[imageTypeGroup(s.addImage)]);
     if (file == null || !mounted) return;
     final outcome = await model.addImageLayer(file.path);
     if (!mounted) return;
@@ -278,7 +313,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   Future<void> _importAudio() async {
     final s = S.of(context);
-    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.audio, extensions: audioExtensions)]);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[audioTypeGroup(s.audio)]);
     if (file == null || !mounted) return;
     setState(_stopPlayback);
     final outcome = await model.importAudio(file.path);
@@ -292,7 +327,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   Future<void> _importCover() async {
     final s = S.of(context);
-    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[XTypeGroup(label: s.cover, extensions: imageExtensions)]);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[imageTypeGroup(s.cover)]);
     if (file == null || !mounted) return;
     final outcome = await model.importCover(file.path);
     if (!mounted) return;
@@ -304,14 +339,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (!model.canExport) return;
     setState(_stopPlayback);
     final base = sanitizeFileName(model.titleText.trim().isEmpty ? 'InkBeat' : model.titleText.trim());
-    final location = await getSaveLocation(
-      suggestedName: '$base.mp4',
-      initialDirectory: videosDirectory(),
-      acceptedTypeGroups: const <XTypeGroup>[XTypeGroup(label: 'MP4', extensions: <String>['mp4'])],
-    );
-    if (location == null || !mounted) return;
-    var path = location.path;
-    if (!path.toLowerCase().endsWith('.mp4')) path = '$path.mp4';
+    final path = await chooseSavePath(baseName: base, extension: 'mp4', label: 'MP4', initialDirectory: defaultVideosDirectory());
+    if (path == null || !mounted) return;
     await model.flush();
     if (!mounted) return;
     final outcome = await runExportDialog(
@@ -348,6 +377,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   Future<void> _showSuccess(ExportResult r) async {
     final s = S.of(context);
     final secs = (r.elapsed.inMilliseconds / 1000).toStringAsFixed(1);
+    final gallery = isMobilePlatform ? await saveToGallery(r.path) : GallerySave.unsupported;
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -356,7 +387,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            SelectableText(r.path),
+            if (isMobilePlatform)
+              Text(switch (gallery) {
+                GallerySave.saved => s.savedToGallery,
+                GallerySave.denied => s.galleryDenied,
+                _ => s.galleryFailed,
+              })
+            else
+              SelectableText(r.path),
             const SizedBox(height: Space.s),
             Text(s.exportStats(secs, r.hardware)),
             if (r.clippedSamples > 0) ...<Widget>[const SizedBox(height: Space.s), Text(s.exportClipped)],
@@ -364,7 +402,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ],
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => showInFolder(r.path), child: Text(s.showInFolder)),
+          if (isMobilePlatform) ...<Widget>[
+            TextButton(onPressed: () => shareFiles(<String>[r.path]), child: Text(s.share)),
+            if (gallery == GallerySave.saved) TextButton(onPressed: openGallery, child: Text(s.openGallery)),
+          ] else
+            TextButton(onPressed: () => showInFolder(r.path), child: Text(s.showInFolder)),
           FilledButton(key: const Key('exportDoneButton'), onPressed: () => Navigator.of(ctx).pop(), child: Text(s.done)),
         ],
       ),
@@ -400,6 +442,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       },
       onDragEnd: model.endGroup,
       selectionColor: c.accent,
+      saver: _saver,
+      onPaintCost: _onPaintCost,
     );
     final panel = <Widget>[
       _section(context, s.templates, _templateSection(context)),
@@ -472,11 +516,25 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             Padding(
               padding: EdgeInsets.symmetric(horizontal: narrow ? Space.s : Space.l),
               child: Center(
-                child: Text(
-                  saveLabel,
-                  key: const Key('saveState'),
-                  style: t.labelLarge?.copyWith(color: model.saveState == SaveState.failed ? c.danger : c.muted),
-                ),
+                child: _compact
+                    ? Tooltip(
+                        message: saveLabel,
+                        child: Icon(
+                          switch (model.saveState) {
+                            SaveState.saved => Icons.cloud_done_outlined,
+                            SaveState.saving => Icons.sync,
+                            SaveState.failed => Icons.error_outline,
+                          },
+                          key: const Key('saveState'),
+                          size: 20,
+                          color: model.saveState == SaveState.failed ? c.danger : c.muted,
+                        ),
+                      )
+                    : Text(
+                        saveLabel,
+                        key: const Key('saveState'),
+                        style: t.labelLarge?.copyWith(color: model.saveState == SaveState.failed ? c.danger : c.muted),
+                      ),
               ),
             ),
           ],
@@ -484,6 +542,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              if (constraints.maxWidth < 600) return _phoneLayout(context, preview, constraints);
+              if (constraints.maxHeight < 520) return _landscapeLayout(context, preview, constraints);
               if (constraints.maxWidth >= 1100) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -516,7 +576,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 key: const Key('editorScroll'),
                 padding: const EdgeInsets.all(Space.l),
                 children: <Widget>[
-                  SizedBox(height: 420, child: preview),
+                  SizedBox(height: (constraints.maxHeight * 0.48).clamp(380.0, 620.0), child: preview),
                   const SizedBox(height: Space.m),
                   _transport(context),
                   const SizedBox(height: Space.m),
@@ -529,6 +589,100 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ),
         ),
       ),
+    );
+  }
+
+  Widget _tabbedPanels(BuildContext context) {
+    final s = S.of(context);
+    const pad = EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, Space.xl);
+    return DefaultTabController(
+      length: 5,
+      child: Column(
+        children: <Widget>[
+          TabBar(
+            key: const Key('editorTabs'),
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: <Widget>[
+              Tab(text: s.tabEdit),
+              Tab(text: s.tabLayer),
+              Tab(text: s.tabMusic),
+              Tab(text: s.tabLook),
+              Tab(text: s.tabExport),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: <Widget>[
+                ListView(key: const Key('editorScroll'), padding: pad, children: <Widget>[_timelineCard(context)]),
+                ListView(padding: pad, children: <Widget>[_section(context, s.layers, LayerPanel(model: model))]),
+                ListView(padding: pad, children: <Widget>[
+                  _section(context, s.audio, _audioSection(context)),
+                  _section(context, s.title, _titleSection(context)),
+                ]),
+                ListView(padding: pad, children: <Widget>[
+                  _section(context, s.templates, _templateSection(context)),
+                  _section(context, s.cover, _coverSection(context)),
+                ]),
+                ListView(padding: pad, children: <Widget>[_section(context, s.export, _exportSection(context))]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneLayout(BuildContext context, Widget preview, BoxConstraints constraints) {
+    final previewHeight = (constraints.maxHeight * 0.42).clamp(180.0, 480.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SizedBox(
+          height: previewHeight,
+          child: Padding(padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0), child: preview),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(vertical: Space.xs), child: _transport(context)),
+        Expanded(child: _tabbedPanels(context)),
+      ],
+    );
+  }
+
+  Widget _landscapeLayout(BuildContext context, Widget preview, BoxConstraints constraints) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          flex: 4,
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s),
+            child: Column(
+              children: <Widget>[
+                Expanded(child: preview),
+                _transport(context),
+              ],
+            ),
+          ),
+        ),
+        Expanded(flex: 6, child: _tabbedPanels(context)),
+      ],
+    );
+  }
+
+  Widget _addButton({required Key key, required IconData icon, required String label, required VoidCallback? onPressed}) {
+    if (_compact) {
+      return IconButton.outlined(key: key, tooltip: label, onPressed: onPressed, icon: Icon(icon));
+    }
+    return OutlinedButton.icon(key: key, onPressed: onPressed, icon: Icon(icon), label: Text(label));
+  }
+
+  Widget _menuFace(IconData icon, String label, bool enabled) {
+    if (_compact) {
+      return IgnorePointer(child: IconButton.outlined(tooltip: label, onPressed: enabled ? () {} : null, icon: Icon(icon)));
+    }
+    return IgnorePointer(
+      child: OutlinedButton.icon(onPressed: enabled ? () {} : null, icon: Icon(icon), label: Text(label)),
     );
   }
 
@@ -552,29 +706,29 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   Text(s.timeline, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  OutlinedButton.icon(
+                  _addButton(
                     key: const Key('addTextLayer'),
                     onPressed: atLimit ? null : () => model.addTextLayer(s.newTextDefault),
-                    icon: const Icon(Icons.title),
-                    label: Text(s.addText),
+                    icon: Icons.title,
+                    label: s.addText,
                   ),
-                  OutlinedButton.icon(
+                  _addButton(
                     key: const Key('addShapeLayer'),
                     onPressed: atLimit ? null : model.addShapeLayer,
-                    icon: const Icon(Icons.crop_square),
-                    label: Text(s.addShape),
+                    icon: Icons.crop_square,
+                    label: s.addShape,
                   ),
-                  OutlinedButton.icon(
+                  _addButton(
                     key: const Key('addVisualizerLayer'),
                     onPressed: atLimit ? null : model.addVisualizerLayer,
-                    icon: const Icon(Icons.graphic_eq),
-                    label: Text(s.addVisualizer),
+                    icon: Icons.graphic_eq,
+                    label: s.addVisualizer,
                   ),
-                  OutlinedButton.icon(
+                  _addButton(
                     key: const Key('addLyricsLayer'),
                     onPressed: atLimit ? null : () => model.addLyricsLayer(const <LyricLine>[]),
-                    icon: const Icon(Icons.lyrics_outlined),
-                    label: Text(s.addLyrics),
+                    icon: Icons.lyrics_outlined,
+                    label: s.addLyrics,
                   ),
                   PopupMenuButton<EffectKind>(
                     key: const Key('addEffectLayer'),
@@ -585,13 +739,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                       for (final k in EffectKind.values)
                         PopupMenuItem<EffectKind>(key: Key('effect-${k.name}'), value: k, child: Text(s.effectName(k.name))),
                     ],
-                    child: IgnorePointer(
-                      child: OutlinedButton.icon(
-                        onPressed: atLimit ? null : () {},
-                        icon: const Icon(Icons.auto_awesome_outlined),
-                        label: Text(s.addEffect),
-                      ),
-                    ),
+                    child: _menuFace(Icons.auto_awesome_outlined, s.addEffect, !atLimit),
                   ),
                   PopupMenuButton<RhythmGame>(
                     key: const Key('addRhythmLayer'),
@@ -602,19 +750,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                       for (final g in RhythmGame.values)
                         PopupMenuItem<RhythmGame>(key: Key('rhythm-${g.name}'), value: g, child: Text(s.rhythmGameName(g.name))),
                     ],
-                    child: IgnorePointer(
-                      child: OutlinedButton.icon(
-                        onPressed: atLimit ? null : () {},
-                        icon: const Icon(Icons.sports_esports_outlined),
-                        label: Text(s.addRhythm),
-                      ),
-                    ),
+                    child: _menuFace(Icons.sports_esports_outlined, s.addRhythm, !atLimit),
                   ),
-                  OutlinedButton.icon(
+                  _addButton(
                     key: const Key('addImageLayer'),
                     onPressed: atLimit || model.importing ? null : _addImageLayer,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text(s.addImage),
+                    icon: Icons.add_photo_alternate_outlined,
+                    label: s.addImage,
                   ),
                 ],
               ),
@@ -737,6 +879,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           key: const Key('playheadTime'),
           style: TextStyle(color: c.muted, fontFeatures: const <ui.FontFeature>[ui.FontFeature.tabularFigures()]),
         ),
+        if (widget.previewQuality == PreviewQuality.auto && _autoSaver)
+          Tooltip(
+            message: s.perfAutoHint,
+            child: Icon(Icons.speed, key: const Key('saverActive'), size: 18, color: c.muted, semanticLabel: s.saverActive),
+          ),
       ],
     );
   }
@@ -1014,6 +1161,8 @@ class _Preview extends StatefulWidget {
     required this.onMoveSelected,
     required this.onDragEnd,
     required this.selectionColor,
+    this.saver = false,
+    this.onPaintCost,
   });
 
   final Project project;
@@ -1025,6 +1174,8 @@ class _Preview extends StatefulWidget {
   final void Function(double x, double y) onMoveSelected;
   final VoidCallback onDragEnd;
   final Color selectionColor;
+  final bool saver;
+  final ValueChanged<int>? onPaintCost;
 
   @override
   State<_Preview> createState() => _PreviewState();
@@ -1078,7 +1229,8 @@ class _PreviewState extends State<_Preview> {
               borderRadius: BorderRadius.circular(12),
               child: CustomPaint(
                 key: const Key('preview'),
-                painter: _PreviewPainter(widget.project, frame, widget.images, widget.selectedId, widget.selectionColor, widget.audio),
+                painter: _PreviewPainter(widget.project, frame, widget.images, widget.selectedId, widget.selectionColor, widget.audio,
+                    saver: widget.saver, onPaintCost: widget.onPaintCost),
               ),
             ),
           );
@@ -1089,7 +1241,8 @@ class _PreviewState extends State<_Preview> {
 }
 
 class _PreviewPainter extends CustomPainter {
-  _PreviewPainter(this.project, this.frame, this.images, this.selectedId, this.selectionColor, this.audio);
+  _PreviewPainter(this.project, this.frame, this.images, this.selectedId, this.selectionColor, this.audio,
+      {this.saver = false, this.onPaintCost});
 
   final Project project;
   final int frame;
@@ -1097,10 +1250,14 @@ class _PreviewPainter extends CustomPainter {
   final String? selectedId;
   final Color selectionColor;
   final SceneAudio? audio;
+  final bool saver;
+  final ValueChanged<int>? onPaintCost;
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintFrame(canvas, size, project, frame, images, audio: audio);
+    final watch = Stopwatch()..start();
+    paintFrame(canvas, size, project, frame, images, audio: audio, saver: saver);
+    onPaintCost?.call(watch.elapsedMicroseconds);
     final id = selectedId;
     if (id == null) return;
     final l = findLayer(project, id);
@@ -1123,5 +1280,17 @@ class _PreviewPainter extends CustomPainter {
       !identical(old.images, images) ||
       old.selectedId != selectedId ||
       old.selectionColor != selectionColor ||
+      old.saver != saver ||
       !identical(old.audio, audio);
+}
+
+class _CostMeter {
+  double _avg = 0;
+  int _samples = 0;
+
+  double add(int micros) {
+    _samples++;
+    _avg = _samples == 1 ? micros.toDouble() : _avg * 0.9 + micros * 0.1;
+    return _samples >= 24 ? _avg : 0;
+  }
 }

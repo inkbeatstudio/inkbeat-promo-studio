@@ -161,7 +161,7 @@ class _ThumbPainter extends CustomPainter {
   final SceneAudio? audio;
 
   @override
-  void paint(Canvas canvas, Size size) => paintFrame(canvas, size, project, frame, images, audio: audio);
+  void paint(Canvas canvas, Size size) => paintFrame(canvas, size, project, frame, images, audio: audio, saver: true);
 
   @override
   bool shouldRepaint(_ThumbPainter old) =>

@@ -518,4 +518,33 @@ class S {
   String get helpTipCampaign => _t('Серію можна перервати й продовжити пізніше — готові ролики не перезаписуються.',
       'A series can be stopped and resumed later; finished videos are not redone.');
   String get helpPrivacyTitle => _t('Приватність', 'Privacy');
+  String get savedToGallery => _t('Ролик збережено в галерею (альбом InkBeat).', 'Saved to your gallery (InkBeat album).');
+  String get galleryDenied =>
+      _t('Немає дозволу на галерею. Ролик збережено у файлах застосунку — його можна надіслати кнопкою «Поділитися».',
+          'No gallery permission. The video is in the app files; use "Share" to send it.');
+  String get galleryFailed => _t('Не вдалося додати ролик у галерею. Скористайтеся кнопкою «Поділитися».',
+      'Could not add the video to the gallery. Use "Share" instead.');
+  String get share => _t('Поділитися', 'Share');
+  String get openGallery => _t('Відкрити галерею', 'Open gallery');
+  String get campaignToGallery => _t('Готові ролики автоматично збережуться в галерею, в альбом InkBeat.',
+      'Finished videos are saved to your gallery, in the InkBeat album.');
+  String get tabEdit => _t('Монтаж', 'Edit');
+  String get tabLayer => _t('Шар', 'Layer');
+  String get tabMusic => _t('Музика', 'Music');
+  String get tabLook => _t('Вигляд', 'Look');
+  String get tabExport => _t('Експорт', 'Export');
+  String get performance => _t('Продуктивність', 'Performance');
+  String get performanceHint => _t('Як прев\'ю поводиться на слабких пристроях. На готовий ролик це не впливає.',
+      'How the preview behaves on slower devices. The exported video is not affected.');
+  String get perfAuto => _t('Авто', 'Auto');
+  String get perfQuality => _t('Якість', 'Quality');
+  String get perfSaver => _t('Економія', 'Saver');
+  String get perfAutoHint => _t('Застосунок сам вмикає економію, якщо прев\'ю не встигає.', 'Saver turns on by itself when the preview lags.');
+  String get perfQualityHint => _t('Повна якість прев\'ю.', 'Full preview quality.');
+  String get perfSaverHint => _t('Менше частинок, без розмиття в прев\'ю, легші мініатюри шаблонів.',
+      'Fewer particles, no blur in the preview, lighter template thumbnails.');
+  String get saverActive => _t('Економний режим прев\'ю', 'Preview saver mode');
+  String get lyricsTapNext => _t('Наступний рядок', 'Next line');
+  String get layerNone => _t('Виберіть шар на таймлайні або в прев\'ю.', 'Select a layer on the timeline or in the preview.');
+  String get exportKeepOpen => _t('Не згортайте застосунок, доки ролик не буде готовий.', 'Keep the app open until the video is ready.');
 }

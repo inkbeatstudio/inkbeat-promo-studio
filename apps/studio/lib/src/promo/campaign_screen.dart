@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
 import '../editor/editor_model.dart';
 import '../export/exporter.dart';
-import '../folders.dart';
+import '../platform/platform_files.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -71,7 +70,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void initState() {
     super.initState();
-    _dir = videosDirectory();
+    _dir = defaultVideosDirectory();
     loadCampaign(m).then((p) {
       if (mounted && p != null) {
         setState(() {
@@ -90,7 +89,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Future<void> _pickDir() async {
-    final d = await getDirectoryPath(initialDirectory: _dir);
+    final d = await chooseDirectory(_dir);
     if (d != null && mounted) setState(() => _dir = d);
   }
 
@@ -148,6 +147,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             },
           );
           current = current.withItem(item.copyWith(status: CampaignStatus.done, outputPath: out, clearError: true));
+          if (isMobilePlatform) await saveToGallery(out);
         } on ExportCancelled {
           cancelled = true;
         } catch (e) {
@@ -286,19 +286,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
                             value: _useBrand,
                             onChanged: _running ? null : (v) => setState(() => _useBrand = v),
                           ),
-                          Wrap(
-                            spacing: Space.s,
-                            runSpacing: Space.s,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: <Widget>[
-                              OutlinedButton.icon(
-                                onPressed: _running ? null : _pickDir,
-                                icon: const Icon(Icons.folder_open_outlined),
-                                label: Text(s.outputFolder),
-                              ),
-                              Text(_dir ?? s.noFolder, style: TextStyle(color: c.muted)),
-                            ],
-                          ),
+                          if (isMobilePlatform)
+                            Text(s.campaignToGallery, style: TextStyle(color: c.muted))
+                          else
+                            Wrap(
+                              spacing: Space.s,
+                              runSpacing: Space.s,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: <Widget>[
+                                OutlinedButton.icon(
+                                  onPressed: _running ? null : _pickDir,
+                                  icon: const Icon(Icons.folder_open_outlined),
+                                  label: Text(s.outputFolder),
+                                ),
+                                Text(_dir ?? s.noFolder, style: TextStyle(color: c.muted)),
+                              ],
+                            ),
                           const SizedBox(height: Space.m),
                           FilledButton.icon(
                             key: const Key('campaignPlan'),
@@ -364,6 +367,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                                   OutlinedButton.icon(onPressed: _retry, icon: const Icon(Icons.refresh), label: Text(s.retryFailed)),
                                 if (Platform.isWindows)
                                   TextButton.icon(onPressed: _openFolder, icon: const Icon(Icons.folder_outlined), label: Text(s.openFolder)),
+                                if (isMobilePlatform && plan.done > 0)
+                                  TextButton.icon(onPressed: openGallery, icon: const Icon(Icons.photo_library_outlined), label: Text(s.openGallery)),
                               ],
                             ),
                           ],
