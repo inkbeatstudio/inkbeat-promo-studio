@@ -3,7 +3,7 @@
 ## Автоматично (GitHub Actions, безкоштовно)
 1. Підняти версію в `apps/studio/pubspec.yaml` (`version: x.y.z+n`, n — завжди більше за попереднє) і `apps/studio/lib/src/version.dart`.
 2. Описати зміни в `docs/release-notes/x.y.z.md`. Цей текст користувачі бачать у вікні оновлення як «Що нового».
-3. Поставити тег `vx.y.z` і надіслати його на GitHub. `.github/workflows/release.yml` збирає `Setup.exe`, портативний ZIP, Android APK і `SHA256SUMS.txt` і створює **чернетку** випуску. Її бачить тільки власник.
+3. На GitHub: вкладка **Actions** → **release** → **Run workflow** → **Run workflow**. Можна також надіслати тег `vx.y.z`. `.github/workflows/release.yml` збирає `Setup.exe`, портативний ZIP, Android APK і `SHA256SUMS.txt` і створює **чернетку** випуску. Її бачить тільки власник.
 4. Власник завантажує файли з чернетки, перевіряє і натискає **Publish release**. Тільки після цього встановлені програми побачать оновлення.
 
 Android-ключ підпису зберігається в секретах репозиторію (Settings → Secrets and variables → Actions):
