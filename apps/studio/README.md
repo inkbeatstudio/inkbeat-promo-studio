@@ -1,3 +1,3 @@
-# InkBeat Promo Studio — застосунок
+# apps/studio
 
-Flutter-застосунок. Збірка й перевірка: `tools\bootstrap.ps1` у корені репозиторію (див. docs/SETUP_WINDOWS.md).
+Застосунок InkBeat Promo Studio на Flutter. Збірка й перевірка запускаються з кореня репозиторію через `tools\bootstrap.ps1`. Підготовка машини описана в [docs/SETUP_WINDOWS.md](../../docs/SETUP_WINDOWS.md).

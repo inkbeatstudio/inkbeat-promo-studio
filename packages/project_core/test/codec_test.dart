@@ -36,7 +36,7 @@ List<String> errorsOf(Map<String, Object?> m) {
 }
 
 void main() {
-  test('blueprint example project decodes', () {
+  test('example project decodes', () {
     final p = decodeProject(File('../../spec/project.example.json').readAsStringSync());
     expect(p.id, 'demo');
     expect(p.canvas, CanvasSpec.vertical1080);

@@ -1,6 +1,6 @@
-# Налаштування Windows-ноутбука для M0 (усе безкоштовне)
+# Підготовка Windows для розробки (усе безкоштовне)
 
-Ціль: зібрати й запустити hello app на Windows і на фізичному Android-телефоні, а логи принести в наступний чат. Нічого не публікується і не оплачується.
+Мета: зібрати й запустити застосунок на Windows, а за потреби і на Android-телефоні. Нічого не публікується і не оплачується.
 
 ## 1. Встановити (один раз)
 | Компонент | Де взяти | Примітка |
@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File tools\doctor.ps1
 ```
 Скрипт нічого не змінює. Він покаже PASS/WARN/FAIL і збереже `build-logs\doctor-*.json` — включно з переліком H.264/AAC енкодерів Media Foundation (головний ризик експорту на LTSC 2019).
 
-## 3. Gate M0
+## 3. Повна перевірка
 ```
 powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 ```
@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 
 > Package ID за замовчуванням `app.inkbeat.inkbeat_studio`. Якщо хочете інший — `-Org com.yourname` під час **першого** запуску. Після публікації в магазині змінити неможливо.
 
-## 4. Що принести в наступний чат
+## 4. Що зберегти, якщо щось не працює
 - `build-logs\doctor-*.json`
 - `build-logs\m0-*\summary.json` і логи кроків зі статусом FAIL
 - скриншот застосунку на Windows і на телефоні

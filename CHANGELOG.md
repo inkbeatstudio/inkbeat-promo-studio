@@ -119,7 +119,7 @@
 
 ## 2026-12-06 — M0 (gate не закрито)
 ### Додано
-- Blueprint v1.0, правила розробки (CONTRIBUTING.md), стартове завдання (docs/00_START.md).
+- Специфікація v1.0 і правила розробки (CONTRIBUTING.md).
 - `tools/toolchain.json`: Flutter 3.50.2 stable (framework 7ba05ddf9b7a, engine 243fd893673d), Android minSdk 24, VS 2022 C++.
 - ADR 0001–0007, аналіз конфліктів і ризиків (`docs/11_M0_ANALYSIS.md`).
 - `tools/verify/inkbeat_verify.py`: `fixtures`, `probe`, `sync`, `licenses`, `tokens` + 22 тести.

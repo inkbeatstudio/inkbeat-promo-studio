@@ -2,7 +2,7 @@
 
 Рівні доказів — див. docs/adr/0002. Кожен запис: дата, середовище, команда, результат, артефакт.
 
-## 2026-12-06 — M0, Linux-машина розробки (Ubuntu 24.04, Python 3.13.18, ffmpeg 6.1.1)
+## 2026-12-06 — M0, Linux-сервер перевірки (Ubuntu 24.04, Python 3.13.18, ffmpeg 6.1.1)
 
 | Що | Команда | Результат | Рівень |
 |---|---|---|---|
@@ -18,7 +18,7 @@
 | Flutter SDK | `git clone -b stable` → `bin/flutter --version` | клон OK (3.50.2); Dart SDK — **BLOCKED** (403 storage.googleapis.com) | BLOCKED |
 | `flutter analyze` / `flutter test` для apps/studio | — | не виконувалось: немає Dart SDK | BLOCKED |
 | Збірка Windows / Android / iOS | — | немає SDK, ОС і пристроїв | BLOCKED |
-| `tools/doctor.ps1`, `tools/bootstrap.ps1` | — | не запускались і не перевірялись синтаксично (на Linux-машині немає PowerShell) | UNVERIFIED |
+| `tools/doctor.ps1`, `tools/bootstrap.ps1` | — | не запускались і не перевірялись синтаксично (на Linux-сервері немає PowerShell) | UNVERIFIED |
 | Dart-код apps/studio (lib/, test/) | — | написано, не скомпільовано | UNVERIFIED |
 
 Лог: `build-logs/verify-selftest.log` (не комітиться; відтворюється командою вище).
