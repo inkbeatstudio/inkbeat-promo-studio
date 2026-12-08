@@ -126,4 +126,7 @@ jobs:
           v="${{ needs.version.outputs.version }}"
           notes="../docs/release-notes/$v.md"
           [ -f "$notes" ] || notes=/dev/null
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"v$v\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
           gh release create "v$v" --draft --target "$GITHUB_SHA" --title "InkBeat Promo Studio $v" --notes-file "$notes" ./*

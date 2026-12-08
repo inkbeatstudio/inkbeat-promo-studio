@@ -134,4 +134,56 @@ void main() {
       expect(pixel(quiet, 64, 32, 40), lessThan(100));
     });
   });
+
+  testWidgets('every rhythm game draws in auto mode, with a recorded run and live', (tester) async {
+    await tester.runAsync(() async {
+      final images = SceneImages(<String, ui.Image>{});
+      for (final game in RhythmGame.values) {
+        final lanes = rhythmLaneCount(game, 4);
+        final taps = <RhythmTap>[for (var i = 0; i < 12; i++) RhythmTap(1000000 + i * 400000 + (i.isEven ? 20000 : 90000), i % lanes)];
+        for (final recorded in <bool>[false, true]) {
+          final p = Project(
+            id: 'g',
+            title: 't',
+            canvas: const CanvasSpec(width: 180, height: 320, fps: FrameRate(30, 1)),
+            durationUs: 6 * microsPerSecond,
+            layers: <Layer>[
+              RhythmLayer(
+                id: 'game',
+                startUs: 0,
+                endUs: 6 * microsPerSecond,
+                z: 1,
+                game: game,
+                width: 1,
+                height: 0.9,
+                color: 0xFFFFFFFF,
+                accentColor: 0xFFFFD166,
+                taps: recorded ? taps : const <RhythmTap>[],
+              ),
+            ],
+          );
+          expect(p.validate(), isEmpty, reason: game.name);
+          var litTotal = 0;
+          for (final frame in <int>[0, 30, 45, 60, 90, 150]) {
+            final rgba = await renderFrameRgba(p, frame, images, 180, 320);
+            for (var i = 0; i < rgba.length; i += 4) {
+              if (rgba[i] > 160) litTotal++;
+            }
+          }
+          expect(litTotal, greaterThan(0), reason: '${game.name} recorded=$recorded');
+        }
+        final live = Project(
+          id: 'g',
+          title: 't',
+          canvas: const CanvasSpec(width: 180, height: 320, fps: FrameRate(30, 1)),
+          durationUs: 6 * microsPerSecond,
+          layers: <Layer>[RhythmLayer(id: 'game', startUs: 0, endUs: 6 * microsPerSecond, z: 1, game: game)],
+        );
+        final recorder = ui.PictureRecorder();
+        paintFrame(ui.Canvas(recorder), const ui.Size(180, 320), live, 60, images,
+            live: RhythmLive('game', taps.sublist(0, 4)), timeOverrideUs: 2100000, saver: true);
+        recorder.endRecording().dispose();
+      }
+    });
+  });
 }
