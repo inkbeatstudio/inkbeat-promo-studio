@@ -13,10 +13,10 @@ class S {
   String _t(String uk, String en) => _uk ? uk : en;
 
   String get tagline => _t('Локальна студія промороликів для музикантів', 'Local promo video studio for musicians');
-  String get milestone => _t('Збірка 0.1 · M1', 'Build 0.1 · M1');
+  String get milestone => _t('Що вміє програма', 'What it does');
   String get milestoneBody => _t(
-      'Імпорт пісні й обкладинки, вибір фрагмента, заголовок, перегляд і експорт відео 9:16. Керування проєктами, архів і перенесення пакетом .inkbeat. Усе працює локально.',
-      'Import a song and cover, pick a fragment, add a title, preview and export a 9:16 video. Project management, archive and transfer as an .inkbeat package. Everything runs locally.');
+      'Ролики 9:16 з вашої пісні: 16 шаблонів, таймлайн із шарами й анімацією, аналіз темпу і найкращих фрагментів, текст пісні й караоке, візуалізатори, ефекти, вісім ритм-ігор, серії роликів, описи для публікацій і календар. Усе працює локально, без інтернету й акаунта.',
+      '9:16 videos from your song: 16 templates, a layered timeline with animation, tempo and best-fragment analysis, lyrics and karaoke, visualizers, effects, eight rhythm games, video series, post texts and a posting calendar. Everything runs locally, with no internet or account.');
   String get environment => _t('Середовище', 'Environment');
   String get platform => _t('Платформа', 'Platform');
   String get osVersion => _t('Версія ОС', 'OS version');
