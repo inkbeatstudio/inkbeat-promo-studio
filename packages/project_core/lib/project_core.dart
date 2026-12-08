@@ -11,6 +11,7 @@ export 'src/model.dart';
 export 'src/names.dart';
 export 'src/package.dart';
 export 'src/qr.dart';
+export 'src/rhythm.dart';
 export 'src/sha256.dart';
 export 'src/store.dart';
 export 'src/templates.dart';

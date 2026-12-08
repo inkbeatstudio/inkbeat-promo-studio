@@ -474,8 +474,55 @@ class S {
         'tiles' => _t('Плитки', 'Tiles'),
         'jump' => _t('Стрибки в такт', 'Bouncing ball'),
         'runner' => _t('Бігун', 'Runner'),
+        'lanes' => _t('Ритм-доріжки', 'Rhythm lanes'),
+        'hop' => _t('Кулька-стрибунець', 'Ball hop'),
+        'ring' => _t('Кільце', 'Ring'),
+        'snake' => _t('Змійка', 'Snake'),
+        'catcher' => _t('Ловець', 'Catcher'),
         _ => n,
       };
+  String rhythmGameHint(String n) => switch (n) {
+        'tiles' => _t('Плитки падають у доріжки — натискайте, коли плитка торкається лінії.',
+            'Tiles fall down the lanes; hit them as they touch the line.'),
+        'lanes' => _t('Ноти мчать дорогою в перспективі до ваших клавіш.', 'Notes race down a road in perspective towards your keys.'),
+        'ring' => _t('Стрілки летять до кільця з чотирьох боків — натискайте відповідний напрямок.',
+            'Arrows fly to the ring from four sides; press the matching direction.'),
+        'catcher' => _t('Ловіть кульки платформою в одній із трьох позицій.', 'Catch the balls with the paddle in one of three positions.'),
+        'jump' => _t('Кулька підстрибує в такт — одна кнопка.', 'The ball bounces on the beat; one button.'),
+        'hop' => _t('Кулька стрибає з плитки на плитку — натискайте на приземленні.', 'The ball hops from tile to tile; press on landing.'),
+        'runner' => _t('Бігун перестрибує перешкоди — натискайте, щоб стрибнути.', 'The runner jumps over obstacles; press to jump.'),
+        'snake' => _t('Лінія змінює напрямок на кожне натискання — повертайте на ромбах.',
+            'The line changes direction on every press; turn on the diamonds.'),
+        _ => '',
+      };
+  String get rhythmPlay => _t('Зіграти самому', 'Play it yourself');
+  String get rhythmPlayHint => _t('Зіграйте під пісню — ваша спроба з рахунком потрапить у ролик.',
+      'Play along with the song; your run with its score goes into the video.');
+  String get rhythmClear => _t('Видалити мою гру', 'Remove my run');
+  String rhythmRecorded(String grade, String acc, int score) =>
+      _t('У ролику ваша гра: оцінка $grade, точність $acc%, $score очок.', 'Your run is in the video: grade $grade, accuracy $acc%, $score points.');
+  String get rhythmAuto => _t('Зараз гра проходиться автоматично ідеально в такт.', 'The game currently plays itself perfectly on the beat.');
+  String get rhythmShowHud => _t('Показувати рахунок і комбо', 'Show score and combo');
+  String get rhythmReady => _t('Готові?', 'Ready?');
+  String get rhythmStart => _t('Почати', 'Start');
+  String get rhythmPreparing => _t('Готуємо звук…', 'Preparing audio…');
+  String rhythmKeysLanes(String keys) => _t('Клавіші: $keys або торкайтеся доріжок', 'Keys: $keys, or tap the lanes');
+  String get rhythmKeysRing => _t('Стрілки або W A S D, або торкайтеся відповідного боку екрана', 'Arrow keys or W A S D, or tap that side of the screen');
+  String get rhythmKeysCatcher => _t('← ↓ → або A S D, або торкайтеся лівої, середньої чи правої частини', '← ↓ → or A S D, or tap left, middle or right');
+  String get rhythmKeysSingle => _t('Пробіл, клік або дотик', 'Space, click or tap');
+  String get rhythmResults => _t('Результат', 'Result');
+  String get rhythmScore => _t('Очки', 'Score');
+  String get rhythmAccuracy => _t('Точність', 'Accuracy');
+  String get rhythmMaxCombo => _t('Найдовше комбо', 'Best combo');
+  String get rhythmSave => _t('Зберегти в ролик', 'Save to video');
+  String get rhythmRetry => _t('Ще раз', 'Try again');
+  String get rhythmDiscard => _t('Вийти без збереження', 'Leave without saving');
+  String get rhythmOffset => _t('Поправка реакції', 'Timing offset');
+  String get rhythmOffsetHint => _t('Якщо влучання стабільно запізнюються чи поспішають, зсуньте повзунок і зіграйте ще раз.',
+      'If your hits are consistently late or early, move the slider and play again.');
+  String get rhythmNoNotes => _t('У цьому фрагменті замало нот. Збільште щільність або довжину шару.',
+      'This fragment has too few notes. Increase density or the layer length.');
+
   String get rhythmGame => _t('Гра', 'Game');
   String get lanes => _t('Доріжок', 'Lanes');
   String get lookahead => _t('Час на екрані', 'Time on screen');

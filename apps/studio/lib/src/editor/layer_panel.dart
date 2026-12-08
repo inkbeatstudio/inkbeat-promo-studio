@@ -3,10 +3,12 @@ import 'package:project_core/project_core.dart' as core show Easing, TextBox;
 import 'package:project_core/project_core.dart' hide Easing, TextBox;
 
 import '../fonts.dart';
+import '../render/rhythm_painter.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'editor_model.dart';
 import 'lyrics_editor.dart';
+import 'rhythm_play_screen.dart';
 import 'timeline_view.dart';
 
 const List<int> swatches = <int>[
@@ -527,15 +529,56 @@ class _RhythmEditor extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: Space.s),
             child: Text(s.rhythmNeedsAudio, style: TextStyle(color: c.muted)),
           ),
-        SegmentedButton<RhythmGame>(
-          showSelectedIcon: false,
-          segments: <ButtonSegment<RhythmGame>>[
-            for (final g in RhythmGame.values) ButtonSegment<RhythmGame>(value: g, label: Text(s.rhythmGameName(g.name))),
+        Wrap(
+          spacing: Space.xs,
+          runSpacing: Space.xs,
+          children: <Widget>[
+            for (final g in RhythmGame.values)
+              ChoiceChip(
+                key: Key('rhythmGame-${g.name}'),
+                label: Text(s.rhythmGameName(g.name)),
+                selected: layer.game == g,
+                onSelected: (_) => upd((r) => r.copyWith(game: g)),
+              ),
           ],
-          selected: <RhythmGame>{layer.game},
-          onSelectionChanged: (v) => upd((r) => r.copyWith(game: v.first)),
         ),
-        if (layer.game == RhythmGame.tiles)
+        const SizedBox(height: Space.xs),
+        Text(s.rhythmGameHint(layer.game.name), style: TextStyle(color: c.muted, fontSize: 12)),
+        const SizedBox(height: Space.m),
+        Text(_recordedText(s), key: const Key('rhythmStatus')),
+        const SizedBox(height: Space.s),
+        Wrap(
+          spacing: Space.s,
+          runSpacing: Space.s,
+          children: <Widget>[
+            FilledButton.icon(
+              key: const Key('rhythmPlay'),
+              onPressed: model.project.audio == null || model.features == null
+                  ? null
+                  : () => Navigator.of(context).push(
+                        MaterialPageRoute<bool>(builder: (_) => RhythmPlayScreen(model: model, layerId: layer.id)),
+                      ),
+              icon: const Icon(Icons.sports_esports),
+              label: Text(s.rhythmPlay),
+            ),
+            if (layer.recorded)
+              OutlinedButton.icon(
+                key: const Key('rhythmClear'),
+                onPressed: () => model.setRhythmTaps(layer.id, const <RhythmTap>[]),
+                icon: const Icon(Icons.delete_outline),
+                label: Text(s.rhythmClear),
+              ),
+          ],
+        ),
+        Text(s.rhythmPlayHint, style: TextStyle(color: c.muted, fontSize: 12)),
+        SwitchListTile(
+          key: const Key('rhythmHud'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.rhythmShowHud),
+          value: layer.showHud,
+          onChanged: (v) => upd((r) => r.copyWith(showHud: v)),
+        ),
+        if (layer.game == RhythmGame.tiles || layer.game == RhythmGame.lanes)
           _SliderRow(
             label: s.lanes,
             value: layer.lanes.toDouble(),
@@ -554,8 +597,7 @@ class _RhythmEditor extends StatelessWidget {
           onChanged: (v) => upd((r) => r.copyWith(lookaheadMs: v), 'look'),
           onEnd: model.endGroup,
         ),
-        if (layer.game != RhythmGame.jump)
-          _SliderRow(
+        _SliderRow(
             label: s.density,
             value: layer.sensitivity,
             min: 0,
@@ -586,6 +628,21 @@ class _RhythmEditor extends StatelessWidget {
         ColorRow(label: s.accentColor, color: layer.accentColor, onChanged: (v) => upd((r) => r.copyWith(accentColor: v))),
       ],
     );
+  }
+
+  String _recordedText(S s) {
+    if (!layer.recorded) return s.rhythmAuto;
+    final f = model.features;
+    final base = model.project.audio?.sourceStartUs ?? 0;
+    final chart = rhythmChart(
+      layer,
+      onsets: f == null ? const <OnsetEvent>[] : SceneAudioCache.onsetsFor(f),
+      tempo: model.tempo,
+      fromUs: base + layer.startUs,
+      toUs: base + layer.endUs,
+    );
+    final st = judgeTaps(chart, layer.taps, anyLane: rhythmInputOf(layer.game) == RhythmInput.single).total;
+    return s.rhythmRecorded(st.grade, (st.accuracy * 100).toStringAsFixed(1), st.score);
   }
 }
 

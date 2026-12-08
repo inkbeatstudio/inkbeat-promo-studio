@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'animation.dart';
 import 'lyrics.dart';
 import 'model.dart';
+import 'rhythm.dart';
 import 'text_style.dart';
 import 'time.dart';
 
@@ -238,6 +239,8 @@ Project projectFromJson(Map<String, Object?> input) {
           width: l.optNumber('width') ?? 0.9,
           height: l.optNumber('height') ?? 0.6,
           transform: Transform2D.fromJson(l.json['transform'], Transform2D.centered, (m) => l.fail('transform', m)),
+          taps: _decodeTaps(l.json['taps'], (m) => l.fail('taps', m)),
+          showHud: l.json['showHud'] is bool ? l.json['showHud']! as bool : true,
         ));
       default:
         layers.add(UnknownLayer(
@@ -388,6 +391,8 @@ Map<String, Object?> _layerToJson(Layer l) {
         'width': r.width,
         'height': r.height,
         'transform': r.transform.toJson(),
+        'showHud': r.showHud,
+        if (r.taps.isNotEmpty) 'taps': <List<int>>[for (final t in r.taps) <int>[t.timeUs, t.lane]],
       },
     final UnknownLayer u => <String, Object?>{...u.raw, ...common, 'type': u.type},
   };
@@ -471,4 +476,26 @@ class _Reader {
     }
     return out;
   }
+}
+
+List<RhythmTap> _decodeTaps(Object? raw, void Function(String message) fail) {
+  if (raw == null) return const <RhythmTap>[];
+  if (raw is! List<Object?>) {
+    fail('expected a list of [timeUs, lane]');
+    return const <RhythmTap>[];
+  }
+  if (raw.length > maxRhythmTaps) {
+    fail('at most $maxRhythmTaps taps');
+    return const <RhythmTap>[];
+  }
+  final out = <RhythmTap>[];
+  for (final item in raw) {
+    if (item is List<Object?> && item.length == 2 && item[0] is int && item[1] is int) {
+      out.add(RhythmTap(item[0]! as int, item[1]! as int));
+    } else {
+      fail('expected [timeUs, lane]');
+      return const <RhythmTap>[];
+    }
+  }
+  return List<RhythmTap>.unmodifiable(out);
 }

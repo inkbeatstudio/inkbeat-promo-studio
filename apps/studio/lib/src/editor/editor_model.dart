@@ -662,7 +662,17 @@ class EditorModel extends ChangeNotifier {
 
   void updateSelectedRhythm(RhythmLayer Function(RhythmLayer r) change, {String? group}) {
     final l = selectedLayer;
-    if (l is RhythmLayer) edit((p) => replaceLayer(p, change(l)), group: group);
+    if (l is! RhythmLayer) return;
+    var next = change(l);
+    if (next.recorded && (next.game != l.game || next.lanes != l.lanes || next.sensitivity != l.sensitivity)) {
+      next = next.copyWith(taps: const <RhythmTap>[]);
+    }
+    edit((p) => replaceLayer(p, next), group: group);
+  }
+
+  void setRhythmTaps(String layerId, List<RhythmTap> taps) {
+    final l = findLayer(_project, layerId);
+    if (l is RhythmLayer) edit((p) => replaceLayer(p, l.copyWith(taps: taps)));
   }
 
   void applyBrand(BrandKit kit) => edit((p) => applyBrandKit(p, kit));

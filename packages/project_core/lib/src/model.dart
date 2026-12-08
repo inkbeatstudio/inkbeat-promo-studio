@@ -1,5 +1,6 @@
 import 'animation.dart';
 import 'lyrics.dart';
+import 'rhythm.dart';
 import 'text_style.dart';
 import 'time.dart';
 
@@ -19,7 +20,7 @@ enum LyricsMode { line, karaoke, words }
 
 enum EffectKind { grain, rain, snow, fog, lightLeak, vignette, dust }
 
-enum RhythmGame { tiles, jump, runner }
+enum RhythmGame { tiles, jump, runner, lanes, hop, ring, snake, catcher }
 
 class CanvasSpec {
   const CanvasSpec({required this.width, required this.height, required this.fps});
@@ -541,6 +542,8 @@ class RhythmLayer extends Layer {
     this.width = 0.9,
     this.height = 0.6,
     this.transform = Transform2D.centered,
+    this.taps = const <RhythmTap>[],
+    this.showHud = true,
   });
 
   final RhythmGame game;
@@ -552,6 +555,10 @@ class RhythmLayer extends Layer {
   final double width;
   final double height;
   final Transform2D transform;
+  final List<RhythmTap> taps;
+  final bool showHud;
+
+  bool get recorded => taps.isNotEmpty;
 
   RhythmLayer copyWith({
     String? id,
@@ -567,6 +574,8 @@ class RhythmLayer extends Layer {
     double? width,
     double? height,
     Transform2D? transform,
+    List<RhythmTap>? taps,
+    bool? showHud,
   }) =>
       RhythmLayer(
         id: id ?? this.id,
@@ -582,11 +591,15 @@ class RhythmLayer extends Layer {
         width: width ?? this.width,
         height: height ?? this.height,
         transform: transform ?? this.transform,
+        taps: taps ?? this.taps,
+        showHud: showHud ?? this.showHud,
       );
 
   @override
   bool operator ==(Object other) =>
       other is RhythmLayer &&
+      other.showHud == showHud &&
+      _sameTaps(other.taps, taps) &&
       other.id == id &&
       other.startUs == startUs &&
       other.endUs == endUs &&
@@ -603,7 +616,17 @@ class RhythmLayer extends Layer {
 
   @override
   int get hashCode =>
-      Object.hash(id, startUs, endUs, z, game, color, accentColor, lanes, lookaheadMs, sensitivity, width, height, transform);
+      Object.hash(id, startUs, endUs, z, game, color, accentColor, lanes, lookaheadMs, sensitivity, width, height, transform,
+          showHud, Object.hashAll(taps));
+}
+
+bool _sameTaps(List<RhythmTap> a, List<RhythmTap> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 class UnknownLayer extends Layer {
@@ -830,6 +853,7 @@ class Project {
             errors.add('layers.${r.id}: width and height must be 0..2');
           }
           errors.addAll(r.transform.validate('layers.${r.id}.transform', r.durationUs));
+          errors.addAll(validateRhythmTaps('layers.${r.id}.taps', r.taps, rhythmLaneCount(r.game, r.lanes)));
         case UnknownLayer():
           break;
       }
