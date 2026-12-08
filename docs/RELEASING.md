@@ -1,4 +1,14 @@
-# Як зібрати і випустити Windows-версію
+# Як зібрати і випустити InkBeat
+
+## Автоматично (GitHub Actions, безкоштовно)
+1. Підняти версію в `apps/studio/pubspec.yaml` (`version: x.y.z+n`, n — завжди більше за попереднє) і `apps/studio/lib/src/version.dart`.
+2. Описати зміни в `docs/release-notes/x.y.z.md`. Цей текст користувачі бачать у вікні оновлення як «Що нового».
+3. Поставити тег `vx.y.z` і надіслати його на GitHub. `.github/workflows/release.yml` збирає `Setup.exe`, портативний ZIP, Android APK і `SHA256SUMS.txt` і створює **чернетку** випуску. Її бачить тільки власник.
+4. Власник завантажує файли з чернетки, перевіряє і натискає **Publish release**. Тільки після цього встановлені програми побачать оновлення.
+
+Android-ключ підпису зберігається в секретах репозиторію (Settings → Secrets and variables → Actions):
+`ANDROID_KEYSTORE_BASE64` (вміст `ANDROID_KEYSTORE_BASE64.txt`) і `ANDROID_KEYSTORE_PASSWORD`. Без них APK підписується тимчасовим ключем і отримує в назві `-test`: такий APK не можна буде оновити постійною версією без перевстановлення. Файл ключа `inkbeat-release.jks` і пароль треба зберігати в надійному місці, бо без них неможливо випускати оновлення Android-версії.
+
 
 ## Збірка (на ноутбуці)
 1. Один раз: встановити Inno Setup 6 (безкоштовно, https://jrsoftware.org/isdl.php) з українською мовою інсталятора.

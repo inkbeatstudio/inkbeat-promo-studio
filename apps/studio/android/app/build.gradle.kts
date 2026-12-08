@@ -27,9 +27,22 @@ android {
         }
     }
 
+    val releaseKeystore = System.getenv("INKBEAT_KEYSTORE")?.takeIf { it.isNotBlank() && file(it).exists() }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("INKBEAT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("INKBEAT_KEY_ALIAS") ?: "inkbeat"
+                keyPassword = System.getenv("INKBEAT_KEY_PASSWORD") ?: System.getenv("INKBEAT_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }
