@@ -97,6 +97,7 @@ jobs:
         run: |
           bash ../../tools/ci/run.sh android_pub_get flutter pub get
           bash ../../tools/ci/run.sh android_build flutter build apk --debug
+          bash ../../tools/ci/run.sh android_release flutter build apk --release
 
   android-device:
     runs-on: ubuntu-latest
